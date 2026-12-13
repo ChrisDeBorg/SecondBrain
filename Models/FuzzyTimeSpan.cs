@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace SecondBrain.Models;
 
-public readonly record struct FuzzyTimeSpan(
+public readonly partial record struct FuzzyTimeSpan(
     double EarliestStart,
     double CoreStart,
     double CoreEnd,
@@ -16,6 +16,10 @@ public readonly record struct FuzzyTimeSpan(
 {
     public bool IsPoint => Math.Abs(LatestEnd - EarliestStart) < 1e-6;
     public double MidPoint => (CoreStart + CoreEnd) * 0.5;
+
+    [GeneratedRegex(@"^(?<year>\d{1,7})(?:\s*(?<bc>v\.\s*Chr\.|vChr|BC))?$", RegexOptions.IgnoreCase)]
+    private static partial Regex YearOnlyRegex();
+
 }
 
 

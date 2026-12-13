@@ -179,6 +179,8 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         CurrentDetail = await _repo.GetEntityDetailAsync(SelectedEntity.Id);
+        OnPropertyChanged(nameof(CurrentTrack));
+        OnPropertyChanged(nameof(CurrentPinToTop));
         TimeInputText = CurrentDetail?.Time?.DisplayText ?? string.Empty;
 
         if (CurrentDetail is not null)
@@ -287,14 +289,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private async Task RefreshTimelineAsync()
     {
-        var allTimed = await _repo.GetEntitiesInTimeRangeAsync(-10000, 10000);
+        var entries = await _repo.GetTimelineEntriesAsync();
         TimelineEntries.Clear();
 
-        foreach (var e in allTimed.Where(x => x.Time is not null))
-        {
-            var color = Color.TryParse(e.ColorHex, out var c) ? c : Colors.CornflowerBlue;
-            TimelineEntries.Add(new TimelineEntry(e.Id, e.Name, e.EntityType, e.Time!.Value, color));
-        }
+        foreach (var entry in entries)
+            TimelineEntries.Add(entry);
     }
 
 
@@ -424,6 +423,63 @@ public partial class MainWindowViewModel : ViewModelBase
         var target = Entities.FirstOrDefault(e => e.Id == entityId);
         if (target is not null)
             SelectedEntity = target;
+    }
+
+    public string CurrentTrack
+    {
+        get
+        {
+            if (CurrentDetail is null || string.IsNullOrWhiteSpace(CurrentDetail.CustomDataJson))
+                return string.Empty;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(CurrentDetail.CustomDataJson);
+                return doc.RootElement.TryGetProperty("Track", out var t) ? t.GetString() ?? string.Empty : string.Empty;
+            }
+            catch { return string.Empty; }
+        }
+        set
+        {
+            if (CurrentDetail is null) return;
+            UpdateCustomDataJson(value, CurrentPinToTop);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool CurrentPinToTop
+    {
+        get
+        {
+            if (CurrentDetail is null || string.IsNullOrWhiteSpace(CurrentDetail.CustomDataJson))
+                return false;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(CurrentDetail.CustomDataJson);
+                return doc.RootElement.TryGetProperty("PinToTop", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.True;
+            }
+            catch { return false; }
+        }
+        set
+        {
+            if (CurrentDetail is null) return;
+            UpdateCustomDataJson(CurrentTrack, value);
+            OnPropertyChanged();
+        }
+    }
+
+    private void UpdateCustomDataJson(string? track, bool pinToTop)
+    {
+        if (CurrentDetail is null) return;
+        var dict = new System.Collections.Generic.Dictionary<string, object?>();
+
+        if (!string.IsNullOrWhiteSpace(track))
+            dict["Track"] = track.Trim();
+        if (pinToTop)
+            dict["PinToTop"] = true;
+
+        CurrentDetail.CustomDataJson = dict.Count == 0
+            ? "{}"
+            : System.Text.Json.JsonSerializer.Serialize(dict);
     }
 
 }

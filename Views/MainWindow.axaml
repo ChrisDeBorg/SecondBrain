@@ -141,6 +141,20 @@
                 <TextBox Text="{Binding TimeInputText}" PlaceholderText="Datum oder Zeitraum..."/>
               </StackPanel>
             </Grid>
+            
+            <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+              <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,12,0">
+                <TextBlock Text="Timeline-Spur (Track)" FontSize="12" Opacity="0.75"/>
+                <TextBox Text="{Binding CurrentTrack}"
+                         Watermark="z. B. Karriere, Yuga-Phasen, Familie"/>
+              </StackPanel>
+
+              <CheckBox Grid.Column="1"
+                        Content="Oben fixieren"
+                        IsChecked="{Binding CurrentPinToTop}"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,0,4"/>
+            </Grid>
 
             <StackPanel Spacing="4">
               <TextBlock Text="Memoiren, Werdegang und eigene Gedanken" FontSize="12" Foreground="#8892A4"/>

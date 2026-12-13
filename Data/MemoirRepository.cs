@@ -4,13 +4,36 @@ using SecondBrain.Time;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace SecondBrain.Data;
 
 public sealed partial class MemoirRepository(SqliteDatabase db)
 {
+    private static (string? Track, bool PinToTop) ReadTimelineMetadata(string? customDataJson)
+    {
+        if (string.IsNullOrWhiteSpace(customDataJson) || customDataJson == "{}")
+            return (null, false);
 
+        try
+        {
+            using var doc = JsonDocument.Parse(customDataJson);
+            var root = doc.RootElement;
+
+            string? track = root.TryGetProperty("Track", out var t) && t.ValueKind == JsonValueKind.String
+                ? t.GetString()
+                : null;
+
+            bool pinToTop = root.TryGetProperty("PinToTop", out var p) && p.ValueKind == JsonValueKind.True;
+
+            return (track, pinToTop);
+        }
+        catch
+        {
+            return (null, false);
+        }
+    }
 
     // =========================================================================
     // 1. SCHNELLE LISTE (Für linkes Menü & Inline-Editing)
@@ -233,6 +256,48 @@ public sealed partial class MemoirRepository(SqliteDatabase db)
         var rows = await conn.QueryAsync<EntityRow>(sql, new { VisibleStart = visibleStart, VisibleEnd = visibleEnd });
         return rows.Select(MapToBase).ToList();
     }
+    public async Task<List<TimelineEntry>> GetTimelineEntriesAsync()
+    {
+        await using var conn = await db.OpenConnectionAsync();
+
+        const string sql = """
+            SELECT Id, EntityType, Name, ColorHex,
+                   TimeEarliest, TimeCoreStart, TimeCoreEnd, TimeLatest, TimePrecision, TimeDisplay,
+                   CustomDataJson
+            FROM Entities
+            WHERE IsArchived = 0
+              AND TimeCoreStart IS NOT NULL
+            ORDER BY TimeCoreStart ASC
+            """;
+
+        var rows = await conn.QueryAsync<EntityRow>(sql);
+        var result = new List<TimelineEntry>();
+
+        foreach (var r in rows)
+        {
+            var span = MapTime(r);
+            if (span is null) continue;
+
+            var color = Avalonia.Media.Color.TryParse(r.ColorHex, out var c)
+                ? c
+                : Avalonia.Media.Colors.CornflowerBlue;
+
+            var (track, pinToTop) = ReadTimelineMetadata(r.CustomDataJson);
+
+            result.Add(new TimelineEntry(
+                r.Id,
+                r.Name,
+                r.EntityType,
+                span.Value,
+                color,
+                Track: track,
+                PinToTop: pinToTop
+            ));
+        }
+
+        return result;
+    }
+
 
     public async Task<List<EntityBase>> SearchFullTextAsync(string query)
     {

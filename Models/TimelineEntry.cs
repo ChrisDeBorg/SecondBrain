@@ -9,5 +9,17 @@ public sealed record TimelineEntry(
     string Title,
     string Category,
     FuzzyTimeSpan TimeSpan,
-    Color AccentColor
+    Color AccentColor,
+    string? VariantGroup = null,
+    string? Description = null,
+    IReadOnlyList<TimelineSubPhase>? SubPhases = null,
+    string? Track = null,
+    bool PinToTop = false
+);
+
+
+public sealed record TimelineSubPhase(
+    string Label,
+    FuzzyTimeSpan Span,
+    Color Color
 );

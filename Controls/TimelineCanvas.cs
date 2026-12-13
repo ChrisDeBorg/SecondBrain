@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using SecondBrain.Models;
 using SecondBrain.Time;
 using System;
 using System.Collections.Generic;
@@ -143,6 +144,7 @@ public class TimelineCanvas : Control
         // 4. Entitäten / Zeitbalken zeichnen
         if (Items is null || Items.Count == 0) return;
 
+        var trackRows = BuildTrackRows(Items);
         double rowHeight = 38.0;
         double startY = 48.0;
 
@@ -155,7 +157,10 @@ public class TimelineCanvas : Control
             if (span.LatestEnd < visibleStartYear || span.EarliestStart > visibleEndYear)
                 continue;
 
-            double y = startY + (i % 12) * rowHeight; // Einfaches Zeilen-Layout (später erweiterbar)
+            string key = string.IsNullOrWhiteSpace(item.Track) ? item.Id : item.Track;
+            int rowIndex = trackRows[key];
+            double y = startY + rowIndex * rowHeight;
+
             DrawFuzzySpan(context, item, y, rowHeight - 8);
         }
     }
@@ -204,6 +209,13 @@ public class TimelineCanvas : Control
 
         double totalWidth = xLatest - xEarliest;
         var baseColor = item.AccentColor;
+
+
+        // 1. Sichtbaren Bereich auf den Bildschirm klemmen (wichtig für 432.000-J.-Balken bei starkem Zoom!)
+        double drawStart = Math.Max(xEarliest, -50.0);
+        double drawEnd = Math.Min(xLatest, Bounds.Width + 50.0);
+        double drawWidth = Math.Max(2.0, drawEnd - drawStart);
+
 
         // Fall A: Punktereignis oder bei aktuellem Zoom schmaler als 6 Pixel -> als Raute/Punkt zeichnen
         if (span.IsPoint || totalWidth < 6.0)
@@ -255,8 +267,18 @@ public class TimelineCanvas : Control
         }
 
         // Titel sauber links im Kern platzieren
+        //double textX = Math.Max(xCoreStart + 6, 8);
+        //DrawLabel(context, $"{item.Title} ({span.DisplayText})", textX, y + 6);
+        // 2. Text rechts am Balkenende abschneiden (Clip), damit Station A nicht Station B überschreibt
         double textX = Math.Max(xCoreStart + 6, 8);
-        DrawLabel(context, $"{item.Title} ({span.DisplayText})", textX, y + 6);
+        double maxTextWidth = Math.Max(0, Math.Min(xLatest, Bounds.Width) - textX - 6);
+        if (maxTextWidth > 24)
+        {
+            using (context.PushClip(new Rect(textX, y, maxTextWidth, barHeight)))
+            {
+                DrawLabel(context, $"{item.Title} ({span.DisplayText})", textX, y + 6);
+            }
+        }
     }
 
     private void DrawLabel(DrawingContext context, string text, double x, double y)
@@ -288,6 +310,41 @@ public class TimelineCanvas : Control
             if (s >= rawStep) return s;
         }
         return 10000;
+    }
+
+    public void ZoomToSpan(FuzzyTimeSpan span)
+    {
+        if (Bounds.Width <= 0) return;
+
+        double duration = Math.Max(1.0, span.LatestEnd - span.EarliestStart);
+        _centerYear = (span.EarliestStart + span.LatestEnd) * 0.5;
+        _pixelsPerYear = Math.Clamp((Bounds.Width * 0.78) / duration, 0.0005, 500_000.0);
+        InvalidateVisual();
+    }
+
+    private Dictionary<string, int> BuildTrackRows(IReadOnlyList<TimelineEntry> items)
+    {
+        var rowMap = new Dictionary<string, int>();
+        int nextRow = 0;
+
+        // 1. Gepinnte Tracks (z. B. "Kali-Yuga Gesamt") zuerst ganz oben einreihen
+        foreach (var item in items)
+        {
+            if (!item.PinToTop) continue;
+            string key = string.IsNullOrWhiteSpace(item.Track) ? item.Id : item.Track;
+            if (!rowMap.ContainsKey(key))
+                rowMap[key] = nextRow++;
+        }
+
+        // 2. Alle übrigen Tracks und Einzel-Events danach einreihen
+        foreach (var item in items)
+        {
+            string key = string.IsNullOrWhiteSpace(item.Track) ? item.Id : item.Track;
+            if (!rowMap.ContainsKey(key))
+                rowMap[key] = nextRow++;
+        }
+
+        return rowMap;
     }
 
 }
