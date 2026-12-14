@@ -576,7 +576,7 @@ public sealed partial class MemoirRepository(SqliteDatabase db)
                 CreatedAt = DateTimeOffset.UtcNow,
                 Time = FuzzyTimeParser.Parse(p.TimeText),
                 NotesMarkdown = p.Notes,
-                CustomDataJson = """{"Track":"Ketu Antardasha"}"""
+                CustomDataJson = """{"Track":"Antardasha"}"""
             });
         }
         return result;
