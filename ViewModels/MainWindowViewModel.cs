@@ -198,7 +198,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task CreateNewEntityAsync()
     {
         // Erst einmal nichts in die DB schreiben, sondern direkt ein frisches Detail-Formular öffnen
-        SelectedEntity = null;
+        //SelectedEntity = null;
         TimeInputText = string.Empty;
 
         CurrentDetail = new EntityDetail
@@ -209,6 +209,9 @@ public partial class MainWindowViewModel : ViewModelBase
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
+
+        OnPropertyChanged(nameof(CurrentTrack));
+        OnPropertyChanged(nameof(CurrentPinToTop));
 
         StatusMessage = "Neue Entität eingeben und speichern...";
     }
