@@ -167,3 +167,30 @@ END;
 CREATE TRIGGER IF NOT EXISTS TR_Entities_AfterDelete AFTER DELETE ON Entities BEGIN
     DELETE FROM EntitiesFts WHERE EntityId = OLD.Id;
 END;
+
+CREATE TABLE IF NOT EXISTS MemoirChapters (
+    Id TEXT PRIMARY KEY,
+    Title TEXT NOT NULL,
+    Subtitle TEXT NULL,
+    SortOrder INTEGER NOT NULL DEFAULT 0,
+    Status TEXT NOT NULL DEFAULT 'Entwurf',
+    ContentMarkdown TEXT NOT NULL DEFAULT '',
+    TimeEarliest REAL NULL,
+    TimeCoreStart REAL NULL,
+    TimeCoreEnd REAL NULL,
+    TimeLatest REAL NULL,
+    TimePrecision TEXT NULL,
+    TimeDisplay TEXT NULL,
+    CreatedAt TEXT NOT NULL,
+    UpdatedAt TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ChapterEntityLinks (
+    ChapterId TEXT NOT NULL,
+    EntityId TEXT NOT NULL,
+    RoleOrNote TEXT NULL,
+    PRIMARY KEY (ChapterId, EntityId),
+    FOREIGN KEY (ChapterId) REFERENCES MemoirChapters(Id) ON DELETE CASCADE,
+    FOREIGN KEY (EntityId) REFERENCES Entities(Id) ON DELETE CASCADE
+);
+

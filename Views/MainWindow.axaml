@@ -5,11 +5,14 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="using:SecondBrain.Controls"
+        xmlns:views="using:SecondBrain.Views"
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="500"
         Width="1380" Height="800"
         x:Class="SecondBrain.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
+        Background="#14171D"
+        TransparencyLevelHint="AcrylicBlur"
         Title="SecondBrain">
 
     <Design.DataContext>
@@ -50,10 +53,11 @@
           <Button Classes="nav" Content="Timeline" Command="{Binding SelectTimelineNavCommand}"/>
           <Button Classes="nav" Content="Beziehungs-Graph" Command="{Binding SelectGraphNavCommand}"/>
           <Button Classes="nav" Content="Dokumente" Command="{Binding SelectDocumentsNavCommand}"/>
+          <Button Classes="nav" Content="Memoiren" Command="{Binding SelectMemoirsNavCommand}"/>
         </StackPanel>
       </Border>
 
-      <Grid Grid.Column="1" ColumnDefinitions="420, 1, *" IsVisible="{Binding IsMasterDetailVisible}">
+      <Grid Grid.Column="1" ColumnDefinitions="420, 1, *" IsVisible="{Binding IsEntitiesVisible}">
 
         <DockPanel Grid.Column="0" Background="#181B20">
           <StackPanel DockPanel.Dock="Top" Margin="12" Spacing="8">
@@ -95,7 +99,7 @@
                              Background="Transparent" BorderThickness="0"
                              Padding="0" LostFocus="OnInlineItemLostFocus"/>
 
-                    <TextBlock Text="{Binding Time.DisplayText}"
+                    <TextBlock Text="{Binding Time.Value.DisplayText}"
                                FontSize="11" Foreground="#6699EE"
                                IsVisible="{Binding Time, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                   </StackPanel>
@@ -223,7 +227,7 @@
                               <Run Text="{Binding RelationType}" Foreground="#9EC1FF" FontWeight="SemiBold"/>
                               <Run Text="  ->  " Foreground="#6699EE"/>
                               <Run Text="{Binding TargetName}" FontWeight="SemiBold"/>
-                              <Run Text="{Binding Time.DisplayText, StringFormat='  ({0})'}" Foreground="#8892A4"/>
+                              <Run Text="{Binding Time.Value.DisplayText, StringFormat='  ({0})'}" Foreground="#8892A4"/>
                             </TextBlock>
                             <TextBlock Text="{Binding Description}"
                                        FontSize="12" Foreground="#A0A8B8"
@@ -264,6 +268,8 @@
           </Style>
         </controls:RelationGraphCanvas.Styles>
       </controls:RelationGraphCanvas>
+      
+      <views:MemoirView Grid.Column="1" IsVisible="{Binding IsMemoirsVisible}"/>
 
       <TextBlock Grid.Column="1" Text="Lokales Dokumenten-Archiv"
                  HorizontalAlignment="Center" VerticalAlignment="Center"

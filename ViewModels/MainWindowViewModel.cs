@@ -15,7 +15,8 @@ public enum NavSection
     Projects,
     Timeline,
     Graph,
-    Documents
+    Documents,
+    Memoirs
 }
 
 public partial class MainWindowViewModel : ViewModelBase
@@ -56,6 +57,7 @@ public partial class MainWindowViewModel : ViewModelBase
         SelectEntitiesNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Entities));
         SelectProjectsNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Projects));
         SelectTimelineNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Timeline));
+        SelectMemoirsNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Memoirs));
         SelectGraphNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Graph));
         SelectDocumentsNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Documents));
     
@@ -74,8 +76,6 @@ public partial class MainWindowViewModel : ViewModelBase
         //{
         //    _repo.UpsertEntityDetailAsync(item).Wait();
         //}
-
-
     }
 
 
@@ -87,24 +87,27 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             if (SetProperty(ref _activeSection, value))
             {
-                OnPropertyChanged(nameof(IsMasterDetailVisible));
+                OnPropertyChanged(nameof(IsEntitiesVisible));
                 OnPropertyChanged(nameof(IsTimelineVisible));
                 OnPropertyChanged(nameof(IsProjectsVisible));
+                OnPropertyChanged(nameof(IsMemoirsVisible));
                 OnPropertyChanged(nameof(IsGraphVisible));
                 OnPropertyChanged(nameof(IsDocumentsVisible));
             }
         }
     }
     
-    public bool IsMasterDetailVisible => ActiveSection == NavSection.Entities;
+    public bool IsEntitiesVisible => ActiveSection == NavSection.Entities;
     public bool IsProjectsVisible => ActiveSection == NavSection.Projects;
     public bool IsTimelineVisible => ActiveSection == NavSection.Timeline;
+    public bool IsMemoirsVisible => ActiveSection == NavSection.Memoirs;
     public bool IsGraphVisible => ActiveSection == NavSection.Graph;
     public bool IsDocumentsVisible => ActiveSection == NavSection.Documents;
     
     public ICommand SelectEntitiesNavCommand { get; }
     public ICommand SelectProjectsNavCommand { get; }
     public ICommand SelectTimelineNavCommand { get; }
+    public ICommand SelectMemoirsNavCommand { get; }
     public ICommand SelectGraphNavCommand { get; }
     public ICommand SelectDocumentsNavCommand { get; }
     public ICommand CreateNewEntityCommand { get; }
@@ -169,8 +172,11 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task SwitchSectionAsync(NavSection section)
     {
         ActiveSection = section;
+
         if (section == NavSection.Timeline)
             await RefreshTimelineAsync();
+        else if (section == NavSection.Memoirs)
+            await LoadChaptersAsync();
     }
     
     public async Task LoadEntitiesAsync()

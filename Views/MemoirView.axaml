@@ -1,0 +1,174 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:SecondBrain.ViewModels"
+             x:DataType="vm:MainWindowViewModel"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="SecondBrain.Views.MemoirView">
+  
+    <Grid ColumnDefinitions="300, 4, *, 4, 420">
+
+        <!-- =============================================================== -->
+        <!-- SPALTE 1 (LINKS): KAPITEL-GLIEDERUNG & EXPORT                   -->
+        <!-- =============================================================== -->
+        <Border Grid.Column="0" BorderBrush="#2A2D34" BorderThickness="0,0,1,0" Padding="12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+                    <Grid ColumnDefinitions="*, Auto">
+                        <TextBlock Text="Memoiren &amp; Kapitel" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Content="+ Kapitel" Command="{Binding AddChapterCommand}" Padding="10,5"/>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button Content="↑" ToolTip.Tip="Nach oben" Command="{Binding MoveChapterUpCommand}" Padding="8,4"/>
+                        <Button Content="↓" ToolTip.Tip="Nach unten" Command="{Binding MoveChapterDownCommand}" Padding="8,4"/>
+                        <Button Content="Buch-Export (.md)" Click="OnExportBookClick" Padding="10,4"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <ListBox ItemsSource="{Binding Chapters}"
+                         SelectedItem="{Binding SelectedChapter}"
+                         Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="8,6" CornerRadius="4">
+                                <StackPanel Spacing="2">
+                                    <Grid ColumnDefinitions="*, Auto">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <Border Grid.Column="1" Background="#262930" CornerRadius="3" Padding="6,1" Margin="6,0,0,0">
+                                            <TextBlock Text="{Binding Status}" FontSize="11" Opacity="0.8"/>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Opacity="0.7"
+                                               IsVisible="{Binding Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Time.Value.DisplayText}" FontSize="11" Foreground="#4EA8DE"
+                                               IsVisible="{Binding Time, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns"/>
+
+        <!-- =============================================================== -->
+        <!-- SPALTE 2 (MITTE): FOKUS-MARKDOWN-EDITOR (820 px LESE-BREITE)    -->
+        <!-- =============================================================== -->
+        <Border Grid.Column="2" Padding="24,16"
+                IsVisible="{Binding SelectedChapter, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel MaxWidth="820" HorizontalAlignment="Stretch">
+
+                <!-- Kopfzeile: Titel, Untertitel, Zeitfenster & Speichern -->
+                <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,14">
+                    <Grid ColumnDefinitions="*, 140, Auto, Auto" ColumnSpacing="8">
+                        <TextBox Text="{Binding SelectedChapter.Title}" PlaceholderText="Kapiteltitel..." FontSize="18" FontWeight="SemiBold"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding ChapterStatuses}" SelectedItem="{Binding SelectedChapter.Status}" HorizontalAlignment="Stretch"/>
+                        <Button Grid.Column="2" Content="Speichern" Command="{Binding SaveChapterCommand}" Padding="14,6"/>
+                        <Button Grid.Column="3" Content="Löschen" Command="{Binding DeleteChapterCommand}" Padding="10,6" Opacity="0.75"/>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*, 240" ColumnSpacing="8">
+                        <TextBox Text="{Binding SelectedChapter.Subtitle}" PlaceholderText="Untertitel oder Leitgedanke des Kapitels..."/>
+                        <TextBox Grid.Column="1" Text="{Binding ChapterTimeInput}" PlaceholderText="Zeitraum (z.B. 1985-06 - 2004-06)"/>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Statusleiste unten -->
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding ChapterWordCount, StringFormat='Wörter: {0}'}" FontSize="12" Opacity="0.65"/>
+                    <TextBlock DockPanel.Dock="Right" Text="Tipp: Zeitraum eingeben und Speichern klicken, um passende Dashas &amp; Ereignisse rechts zu laden."
+                               FontSize="12" Opacity="0.5"/>
+                </DockPanel>
+
+                <!-- Haupttextfeld -->
+                <TextBox Text="{Binding SelectedChapter.ContentMarkdown}"
+                         TextChanged="OnMarkdownTextChanged"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         FontSize="15"
+                         LineHeight="24"
+                         Padding="14"
+                         PlaceholderText="Schreibe hier dein Kapitel in Markdown..."/>
+            </DockPanel>
+        </Border>
+
+        <GridSplitter Grid.Column="3" Background="Transparent" ResizeDirection="Columns"/>
+
+        <!-- =============================================================== -->
+        <!-- SPALTE 3 (RECHTS): KONTEXT, DASHAS & ZEIT-VORSCHLÄGE            -->
+        <!-- =============================================================== -->
+        <Border Grid.Column="4" BorderBrush="#2A2D34" BorderThickness="1,0,0,0" Padding="14"
+                IsVisible="{Binding SelectedChapter, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ScrollViewer>
+                <StackPanel Spacing="16">
+
+                    <!-- 1. Verknüpfte Entitäten & Dashas -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Verknüpfte Dashas &amp; Entitäten" FontSize="14" FontWeight="SemiBold"/>
+                        <ItemsControl ItemsSource="{Binding LinkedChapterEntities}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#1E2128" CornerRadius="4" Padding="8,6" Margin="0,0,0,4">
+                                        <Grid ColumnDefinitions="*, Auto, Auto" ColumnSpacing="6">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13"/>
+                                                <TextBlock Text="{Binding Time.Value.DisplayText}" FontSize="11" Opacity="0.7"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Info"
+                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).InspectChapterEntityCommand}"
+                                                    CommandParameter="{Binding}" Padding="8,3" FontSize="11"/>
+                                            <Button Grid.Column="2" Content="✕"
+                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).UnlinkEntityFromChapterCommand}"
+                                                    CommandParameter="{Binding}" Padding="6,3" FontSize="11"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- 2. Vorschau der ausgewählten Dasha-/Entitäts-Notiz -->
+                    <Border Background="#181A20" BorderBrush="#323642" BorderThickness="1" CornerRadius="6" Padding="10"
+                            IsVisible="{Binding PreviewEntityDetail, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding PreviewEntityDetail.Name}" FontWeight="Bold" Foreground="#9B5DE5"/>
+                            <TextBlock Text="{Binding PreviewEntityDetail.Time.Value.DisplayText}" FontSize="11" Opacity="0.7"/>
+                            <TextBlock Text="{Binding PreviewEntityDetail.NotesMarkdown}" TextWrapping="Wrap" FontSize="12" LineHeight="18"/>
+                        </StackPanel>
+                    </Border>
+
+                                        <!-- 3. Zeitlich passende Vorschläge aus dem SecondBrain -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Zeitlich passende Einträge" FontSize="14" FontWeight="SemiBold"/>
+                        <ItemsControl ItemsSource="{Binding SuggestedChapterEntities}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#17191E" CornerRadius="4" Padding="8,6" Margin="0,0,0,4">
+                                        <Grid ColumnDefinitions="*, Auto, Auto" ColumnSpacing="6">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontSize="13"/>
+                                                <TextBlock Text="{Binding Time.Value.DisplayText}" FontSize="11" Opacity="0.7"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Info"
+                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).InspectChapterEntityCommand}"
+                                                    CommandParameter="{Binding}" Padding="8,3" FontSize="11"/>
+                                            <Button Grid.Column="2" Content="+ Link"
+                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).LinkEntityToChapterCommand}"
+                                                    CommandParameter="{Binding}" Padding="8,3" FontSize="11"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+
+</UserControl>

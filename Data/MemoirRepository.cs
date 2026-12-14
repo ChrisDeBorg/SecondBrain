@@ -478,7 +478,154 @@ public sealed partial class MemoirRepository(SqliteDatabase db)
         await conn.ExecuteAsync("DELETE FROM Relations WHERE Id = @Id", new { Id = relationId });
     }
 
-   
+    // 1. Alle Kapitel sortiert laden
+    public async Task<List<MemoirChapter>> GetChaptersAsync()
+    {
+        await using var conn = await db.OpenConnectionAsync();
+        var rows = await conn.QueryAsync<ChapterRow>(
+            """
+            SELECT Id, Title, Subtitle, SortOrder, Status, ContentMarkdown,
+                   TimeEarliest, TimeCoreStart, TimeCoreEnd, TimeLatest, TimePrecision, TimeDisplay,
+                   CreatedAt, UpdatedAt
+            FROM MemoirChapters
+            ORDER BY SortOrder ASC, CreatedAt ASC;
+            """);
+
+        return rows.Select(r => new MemoirChapter
+        {
+            Id = r.Id,
+            Title = r.Title,
+            Subtitle = r.Subtitle,
+            SortOrder = r.SortOrder,
+            Status = r.Status,
+            ContentMarkdown = r.ContentMarkdown,
+            Time = r.TimeCoreStart is double cs
+            ? new FuzzyTimeSpan(
+                r.TimeEarliest ?? cs,
+                cs,
+                r.TimeCoreEnd ?? cs,
+                r.TimeLatest ?? cs,
+                Enum.TryParse<TimePrecision>(r.TimePrecision, out var p) ? p : TimePrecision.Approximate,
+                r.TimeDisplay ?? AstroTimeConverter.Format(cs))
+            : null,
+            CreatedAt = DateTimeOffset.Parse(r.CreatedAt),
+            UpdatedAt = DateTimeOffset.Parse(r.UpdatedAt)
+        }).ToList();
+    }
+
+    // 2. Kapitel speichern oder aktualisieren
+    public async Task UpsertChapterAsync(MemoirChapter chapter)
+    {
+        chapter.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await using var conn = await db.OpenConnectionAsync();
+        await conn.ExecuteAsync(
+            """
+            INSERT INTO MemoirChapters (
+                Id, Title, Subtitle, SortOrder, Status, ContentMarkdown,
+                TimeEarliest, TimeCoreStart, TimeCoreEnd, TimeLatest, TimePrecision, TimeDisplay,
+                CreatedAt, UpdatedAt
+            ) VALUES (
+                @Id, @Title, @Subtitle, @SortOrder, @Status, @ContentMarkdown,
+                @TimeEarliest, @TimeCoreStart, @TimeCoreEnd, @TimeLatest, @TimePrecision, @TimeDisplay,
+                @CreatedAt, @UpdatedAt
+            )
+            ON CONFLICT(Id) DO UPDATE SET
+                Title           = excluded.Title,
+                Subtitle        = excluded.Subtitle,
+                SortOrder       = excluded.SortOrder,
+                Status          = excluded.Status,
+                ContentMarkdown = excluded.ContentMarkdown,
+                TimeEarliest    = excluded.TimeEarliest,
+                TimeCoreStart   = excluded.TimeCoreStart,
+                TimeCoreEnd     = excluded.TimeCoreEnd,
+                TimeLatest      = excluded.TimeLatest,
+                TimePrecision   = excluded.TimePrecision,
+                TimeDisplay     = excluded.TimeDisplay,
+                UpdatedAt       = excluded.UpdatedAt;
+            """,
+            new
+            {
+                chapter.Id,
+                chapter.Title,
+                chapter.Subtitle,
+                chapter.SortOrder,
+                chapter.Status,
+                chapter.ContentMarkdown,
+                TimeEarliest = chapter.Time?.EarliestStart,
+                TimeCoreStart = chapter.Time?.CoreStart,
+                TimeCoreEnd = chapter.Time?.CoreEnd,
+                TimeLatest = chapter.Time?.LatestEnd,
+                TimePrecision = chapter.Time?.Precision.ToString(),
+                TimeDisplay = chapter.Time?.DisplayText,
+                CreatedAt = chapter.CreatedAt.ToString("O"),
+                UpdatedAt = chapter.UpdatedAt.ToString("O")
+            });
+    }
+
+    // 3. Kapitel löschen
+    public async Task DeleteChapterAsync(string chapterId)
+    {
+        await using var conn = await db.OpenConnectionAsync();
+        await conn.ExecuteAsync("DELETE FROM MemoirChapters WHERE Id = @Id;", new { Id = chapterId });
+    }
+
+    // 4. Entität (z. B. Dasha, Ort, Person, Ereignis) mit Kapitel verknüpfen
+    public async Task LinkEntityToChapterAsync(ChapterEntityLink link)
+    {
+        await using var conn = await db.OpenConnectionAsync();
+        await conn.ExecuteAsync(
+            """
+            INSERT INTO ChapterEntityLinks (ChapterId, EntityId, RoleOrNote)
+            VALUES (@ChapterId, @EntityId, @RoleOrNote)
+            ON CONFLICT(ChapterId, EntityId) DO UPDATE SET
+                RoleOrNote = excluded.RoleOrNote;
+            """,
+            link);
+    }
+
+    public async Task UnlinkEntityFromChapterAsync(string chapterId, string entityId)
+    {
+        await using var conn = await db.OpenConnectionAsync();
+        await conn.ExecuteAsync(
+            "DELETE FROM ChapterEntityLinks WHERE ChapterId = @ChapterId AND EntityId = @EntityId;",
+            new { ChapterId = chapterId, EntityId = entityId });
+    }
+
+    // 5. Alle verknüpften Entitäten eines Kapitels abrufen
+    public async Task<List<ChapterEntityLink>> GetChapterLinksAsync(string chapterId)
+    {
+        await using var conn = await db.OpenConnectionAsync();
+        var rows = await conn.QueryAsync<ChapterEntityLink>(
+            """
+            SELECT ChapterId, EntityId, RoleOrNote
+            FROM ChapterEntityLinks
+            WHERE ChapterId = @ChapterId;
+            """,
+            new { ChapterId = chapterId });
+
+        return rows.ToList();
+    }
+
+    // Privates Dapper-DTO für die SQLite-Spalten
+    private sealed record ChapterRow(
+        string Id,
+        string Title,
+        string? Subtitle,
+        long SortOrder,
+        string Status,
+        string ContentMarkdown,
+        double? TimeEarliest,
+        double? TimeCoreStart,
+        double? TimeCoreEnd,
+        double? TimeLatest,
+        string? TimePrecision,
+        string? TimeDisplay,
+        string CreatedAt,
+        string UpdatedAt);
+
+    #region Seeding
+
     public static List<EntityDetail> CreateMyVimshottariDashas()
     {
         var phases = new (string Id, string Name, string TimeText, string Color, string Notes)[]
@@ -586,32 +733,32 @@ public sealed partial class MemoirRepository(SqliteDatabase db)
     {
         var subPhases = new (string Id, string Name, string TimeText, string Color, string Notes)[]
         {
-        ("merkur-01-merkur",  "Merkur / Merkur",  "2004-06-25 - 2006-11-21", "#00BBF9",
-            "**Merkur-Merkur Antardasha** *(2 Jahre, 4 Monate, 27 Tage)*\n\nAuftakt des 17-jährigen Merkur-Zyklus: Starker Fokus auf Lernen, Kommunikation, Systematik, geistige Beweglichkeit und neue Informations- oder Technikprojekte."),
+            ("merkur-01-merkur",  "Merkur / Merkur",  "2004-06-25 - 2006-11-21", "#00BBF9",
+                "**Merkur-Merkur Antardasha** *(2 Jahre, 4 Monate, 27 Tage)*\n\nAuftakt des 17-jährigen Merkur-Zyklus: Starker Fokus auf Lernen, Kommunikation, Systematik, geistige Beweglichkeit und neue Informations- oder Technikprojekte."),
 
-        ("merkur-02-ketu",    "Merkur / Ketu",    "2006-11-21 - 2007-11-18", "#9B5DE5",
-            "**Merkur-Ketu Antardasha** *(11 Monate, 27 Tage)*\n\nAnalytische Tiefe und kritische Überprüfung: Hinterfragen bestehender Konzepte, Rückzug aus oberflächlicher Betriebsamkeit und Schärfung des Fokus."),
+            ("merkur-02-ketu",    "Merkur / Ketu",    "2006-11-21 - 2007-11-18", "#9B5DE5",
+                "**Merkur-Ketu Antardasha** *(11 Monate, 27 Tage)*\n\nAnalytische Tiefe und kritische Überprüfung: Hinterfragen bestehender Konzepte, Rückzug aus oberflächlicher Betriebsamkeit und Schärfung des Fokus."),
 
-        ("merkur-03-venus",   "Merkur / Venus",   "2007-11-18 - 2010-09-18", "#F15BB5",
-            "**Merkur-Venus Antardasha** *(2 Jahre, 10 Monate)*\n\nVerbindung von Intellekt und Gestaltung: Kreativer Ausdruck, harmonische Zusammenarbeit, diplomatische Kommunikation und Ästhetik."),
+            ("merkur-03-venus",   "Merkur / Venus",   "2007-11-18 - 2010-09-18", "#F15BB5",
+                "**Merkur-Venus Antardasha** *(2 Jahre, 10 Monate)*\n\nVerbindung von Intellekt und Gestaltung: Kreativer Ausdruck, harmonische Zusammenarbeit, diplomatische Kommunikation und Ästhetik."),
 
-        ("merkur-04-sonne",   "Merkur / Sonne",   "2010-09-18 - 2011-07-26", "#F77F00",
-            "**Merkur-Sonne Antardasha** *(10 Monate, 6 Tage)*\n\nGeistige Klarheit und Sichtbarkeit: Eigene Ideen selbstbewusst vertreten, Verantwortung übernehmen und konzeptionelle Führungsstärke zeigen."),
+            ("merkur-04-sonne",   "Merkur / Sonne",   "2010-09-18 - 2011-07-26", "#F77F00",
+                "**Merkur-Sonne Antardasha** *(10 Monate, 6 Tage)*\n\nGeistige Klarheit und Sichtbarkeit: Eigene Ideen selbstbewusst vertreten, Verantwortung übernehmen und konzeptionelle Führungsstärke zeigen."),
 
-        ("merkur-05-mond",    "Merkur / Mond",    "2011-07-26 - 2012-12-24", "#8ECAE6",
-            "**Merkur-Mond Antardasha** *(1 Jahr, 5 Monate)*\n\nVerbindung von Verstand und Intuition: Hohe Aufnahmefähigkeit, empathische Kommunikation und Ausgleich zwischen rationaler Analyse und Gefühl."),
+            ("merkur-05-mond",    "Merkur / Mond",    "2011-07-26 - 2012-12-24", "#8ECAE6",
+                "**Merkur-Mond Antardasha** *(1 Jahr, 5 Monate)*\n\nVerbindung von Verstand und Intuition: Hohe Aufnahmefähigkeit, empathische Kommunikation und Ausgleich zwischen rationaler Analyse und Gefühl."),
 
-        ("merkur-06-mars",    "Merkur / Mars",    "2012-12-24 - 2013-12-21", "#E05A47",
-            "**Merkur-Mars Antardasha** *(11 Monate, 27 Tage)*\n\nPräzise Umsetzung und Tatkraft: Ideen direkt in technische oder praktische Ergebnisse überführen, klare Entscheidungen und hohe mentale Dynamik."),
+            ("merkur-06-mars",    "Merkur / Mars",    "2012-12-24 - 2013-12-21", "#E05A47",
+                "**Merkur-Mars Antardasha** *(11 Monate, 27 Tage)*\n\nPräzise Umsetzung und Tatkraft: Ideen direkt in technische oder praktische Ergebnisse überführen, klare Entscheidungen und hohe mentale Dynamik."),
 
-        ("merkur-07-rahu",    "Merkur / Rahu",    "2013-12-21 - 2016-07-10", "#3A0CA3",
-            "**Merkur-Rahu Antardasha** *(2 Jahre, 6 Monate, 18 Tage)*\n\nUnkonventionelles Denken und Expansion: Erschließen neuer Wissensgebiete, innovative Ansätze, intensive Vernetzung und Aufbruch in unbekanntes Terrain."),
+            ("merkur-07-rahu",    "Merkur / Rahu",    "2013-12-21 - 2016-07-10", "#3A0CA3",
+                "**Merkur-Rahu Antardasha** *(2 Jahre, 6 Monate, 18 Tage)*\n\nUnkonventionelles Denken und Expansion: Erschließen neuer Wissensgebiete, innovative Ansätze, intensive Vernetzung und Aufbruch in unbekanntes Terrain."),
 
-        ("merkur-08-jupiter", "Merkur / Jupiter", "2016-07-10 - 2018-10-16", "#4EA8DE",
-            "**Merkur-Jupiter Antardasha** *(2 Jahre, 3 Monate, 6 Tage)*\n\nSynthese von Detailwissen und Gesamtverständnis: Erweiterung des Horizonts, Weitergabe von Wissen, strategisches Denken und Sinnorientierung."),
+            ("merkur-08-jupiter", "Merkur / Jupiter", "2016-07-10 - 2018-10-16", "#4EA8DE",
+                "**Merkur-Jupiter Antardasha** *(2 Jahre, 3 Monate, 6 Tage)*\n\nSynthese von Detailwissen und Gesamtverständnis: Erweiterung des Horizonts, Weitergabe von Wissen, strategisches Denken und Sinnorientierung."),
 
-        ("merkur-09-saturn",  "Merkur / Saturn",  "2018-10-16 - 2021-06-25", "#5C677D",
-            "**Merkur-Saturn Antardasha** *(2 Jahre, 8 Monate, 9 Tage)*\n\nVerdichtung und Abschluss des Merkur-Zyklus: Disziplinierte Strukturarbeit, Prüfung der bisherigen Ergebnisse und Vorbereitung auf den Übergang ins Ketu-Mahadasha.")
+            ("merkur-09-saturn",  "Merkur / Saturn",  "2018-10-16 - 2021-06-25", "#5C677D",
+                "**Merkur-Saturn Antardasha** *(2 Jahre, 8 Monate, 9 Tage)*\n\nVerdichtung und Abschluss des Merkur-Zyklus: Disziplinierte Strukturarbeit, Prüfung der bisherigen Ergebnisse und Vorbereitung auf den Übergang ins Ketu-Mahadasha.")
         };
 
         var result = new List<EntityDetail>();
@@ -635,32 +782,32 @@ public sealed partial class MemoirRepository(SqliteDatabase db)
     {
         var subPhases = new (string Id, string Name, string TimeText, string Color, string Notes)[]
         {
-        ("saturn-01-saturn",  "Saturn / Saturn",  "1985-06-25 - 1988-06-28", "#5C677D",
-            "**Saturn-Saturn Antardasha** *(3 Jahre, 3 Tage)*\n\nAuftakt des 19-jährigen Saturn-Zyklus: Fokus auf Disziplin, Selbstverantwortung, Ausdauer und den Aufbau grundlegender innerer und äußerer Strukturen."),
+            ("saturn-01-saturn",  "Saturn / Saturn",  "1985-06-25 - 1988-06-28", "#5C677D",
+                "**Saturn-Saturn Antardasha** *(3 Jahre, 3 Tage)*\n\nAuftakt des 19-jährigen Saturn-Zyklus: Fokus auf Disziplin, Selbstverantwortung, Ausdauer und den Aufbau grundlegender innerer und äußerer Strukturen."),
 
-        ("saturn-02-merkur",  "Saturn / Merkur",  "1988-06-28 - 1991-03-08", "#00BBF9",
-            "**Saturn-Merkur Antardasha** *(2 Jahre, 8 Monate, 9 Tage)*\n\nVerbindung von Struktur und Intellekt: Systematisches Lernen, analytisches Denken, Konzentration auf Fakten, Sprache und praktische Fertigkeiten."),
+            ("saturn-02-merkur",  "Saturn / Merkur",  "1988-06-28 - 1991-03-08", "#00BBF9",
+                "**Saturn-Merkur Antardasha** *(2 Jahre, 8 Monate, 9 Tage)*\n\nVerbindung von Struktur und Intellekt: Systematisches Lernen, analytisches Denken, Konzentration auf Fakten, Sprache und praktische Fertigkeiten."),
 
-        ("saturn-03-ketu",    "Saturn / Ketu",    "1991-03-08 - 1992-04-16", "#9B5DE5",
-            "**Saturn-Ketu Antardasha** *(1 Jahr, 1 Monat, 9 Tage)*\n\nVerdichtung und Rückzug nach innen: Hinterfragen bestehender Verpflichtungen, Loslassen überflüssiger Lasten und Schärfung des inneren Kompasses."),
+            ("saturn-03-ketu",    "Saturn / Ketu",    "1991-03-08 - 1992-04-16", "#9B5DE5",
+                "**Saturn-Ketu Antardasha** *(1 Jahr, 1 Monat, 9 Tage)*\n\nVerdichtung und Rückzug nach innen: Hinterfragen bestehender Verpflichtungen, Loslassen überflüssiger Lasten und Schärfung des inneren Kompasses."),
 
-        ("saturn-04-venus",   "Saturn / Venus",   "1992-04-16 - 1995-06-17", "#F15BB5",
-            "**Saturn-Venus Antardasha** *(3 Jahre, 2 Monate)*\n\nAusgleich zwischen Pflicht und Freude: Reifung in Beziehungen, Wertschätzung von Beständigkeit, Ästhetik und kreativer Gestaltung im Rahmen klarer Strukturen."),
+            ("saturn-04-venus",   "Saturn / Venus",   "1992-04-16 - 1995-06-17", "#F15BB5",
+                "**Saturn-Venus Antardasha** *(3 Jahre, 2 Monate)*\n\nAusgleich zwischen Pflicht und Freude: Reifung in Beziehungen, Wertschätzung von Beständigkeit, Ästhetik und kreativer Gestaltung im Rahmen klarer Strukturen."),
 
-        ("saturn-05-sonne",   "Saturn / Sonne",   "1995-06-17 - 1996-05-29", "#F77F00",
-            "**Saturn-Sonne Antardasha** *(11 Monate, 12 Tage)*\n\nPrüfung von Autorität und Eigenständigkeit: Selbstbehauptung, klare Positionierung und das Übernehmen eigener Verantwortung."),
+            ("saturn-05-sonne",   "Saturn / Sonne",   "1995-06-17 - 1996-05-29", "#F77F00",
+                "**Saturn-Sonne Antardasha** *(11 Monate, 12 Tage)*\n\nPrüfung von Autorität und Eigenständigkeit: Selbstbehauptung, klare Positionierung und das Übernehmen eigener Verantwortung."),
 
-        ("saturn-06-mond",    "Saturn / Mond",    "1996-05-29 - 1997-12-28", "#8ECAE6",
-            "**Saturn-Mond Antardasha** *(1 Jahr, 7 Monate)*\n\nEmotionale Reifung und Ernsthaftigkeit: Tiefe Selbstreflexion, Belastbarkeit im Inneren und Verankerung emotionaler Stabilität."),
+            ("saturn-06-mond",    "Saturn / Mond",    "1996-05-29 - 1997-12-28", "#8ECAE6",
+                "**Saturn-Mond Antardasha** *(1 Jahr, 7 Monate)*\n\nEmotionale Reifung und Ernsthaftigkeit: Tiefe Selbstreflexion, Belastbarkeit im Inneren und Verankerung emotionaler Stabilität."),
 
-        ("saturn-07-mars",    "Saturn / Mars",    "1997-12-28 - 1999-02-06", "#E05A47",
-            "**Saturn-Mars Antardasha** *(1 Jahr, 1 Monat, 9 Tage)*\n\nKontrollierte Tatkraft und Durchhaltevermögen: Konzentrierter Einsatz von Energie zur Überwindung von Widerständen und Umsetzung konkreter Ziele."),
+            ("saturn-07-mars",    "Saturn / Mars",    "1997-12-28 - 1999-02-06", "#E05A47",
+                "**Saturn-Mars Antardasha** *(1 Jahr, 1 Monat, 9 Tage)*\n\nKontrollierte Tatkraft und Durchhaltevermögen: Konzentrierter Einsatz von Energie zur Überwindung von Widerständen und Umsetzung konkreter Ziele."),
 
-        ("saturn-08-rahu",    "Saturn / Rahu",    "1999-02-06 - 2001-12-13", "#3A0CA3",
-            "**Saturn-Rahu Antardasha** *(2 Jahre, 10 Monate, 6 Tage)*\n\nSpannung zwischen Tradition und Aufbruch: Ausbrechen aus engen Vorgaben, unkonventionelle Weichenstellungen und Erweiterung des eigenen Wirkungskreises."),
+            ("saturn-08-rahu",    "Saturn / Rahu",    "1999-02-06 - 2001-12-13", "#3A0CA3",
+                "**Saturn-Rahu Antardasha** *(2 Jahre, 10 Monate, 6 Tage)*\n\nSpannung zwischen Tradition und Aufbruch: Ausbrechen aus engen Vorgaben, unkonventionelle Weichenstellungen und Erweiterung des eigenen Wirkungskreises."),
 
-        ("saturn-09-jupiter", "Saturn / Jupiter", "2001-12-13 - 2004-06-25", "#4EA8DE",
-            "**Saturn-Jupiter Antardasha** *(2 Jahre, 6 Monate, 12 Tage)*\n\nWeisheit und Ernte des Saturn-Zyklus: Sinnstiftung, Integration der gesammelten Erfahrungen und geistige Öffnung für die kommende Merkur-Phase.")
+            ("saturn-09-jupiter", "Saturn / Jupiter", "2001-12-13 - 2004-06-25", "#4EA8DE",
+                "**Saturn-Jupiter Antardasha** *(2 Jahre, 6 Monate, 12 Tage)*\n\nWeisheit und Ernte des Saturn-Zyklus: Sinnstiftung, Integration der gesammelten Erfahrungen und geistige Öffnung für die kommende Merkur-Phase.")
         };
 
         var result = new List<EntityDetail>();
@@ -729,5 +876,6 @@ public sealed partial class MemoirRepository(SqliteDatabase db)
         return result;
     }
 
+    #endregion
 
-}
+} 
