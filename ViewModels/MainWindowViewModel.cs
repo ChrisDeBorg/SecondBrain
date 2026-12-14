@@ -20,202 +20,207 @@ public enum NavSection
 
 public partial class MainWindowViewModel : ViewModelBase
 {
-    private readonly MemoirRepository _repo;
-
-    private NavSection _activeSection = NavSection.Entities;
-    private string _searchQuery = string.Empty;
-    private string? _selectedTypeFilter;
-    private EntityBase? _selectedEntity;
-    private EntityDetail? _currentDetail;
-    private string _timeInputText = string.Empty;
-    private string _statusMessage = "Bereit";
-
-    public ObservableCollection<EntityBase> Entities { get; } = [];
-    public ObservableCollection<TimelineEntry> TimelineEntries { get; } = [];
-    //public ObservableCollection<RelationItem> Relations { get; init; } = [];
-
-    public ObservableCollection<RelationItem> Relations { get; } = new();
-
-    public string[] EntityTypes { get; } =
-[
-        "Alle",
-        .. new[]
-        {
-            "Person", "Organisation", "Ereignis", "Ort", "Buch", "Gedanke", "Film",
-            "Musik", "Dokument", "Sonstiges", "Projekt", "Periode", "Epoche", "Zeitraum",
-            "Historisches Ereignis", "Kunstwerk", "Philosophische Idee", "Technologie",
-            "Naturphänomen", "Politisches Ereignis", "Wissenschaftliche Entdeckung"
-        }.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)
-];
-
-
-    public MainWindowViewModel(MemoirRepository repo)
-    {
-        _repo = repo;
-
-        SelectEntitiesNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Entities));
-        SelectProjectsNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Projects));
-        SelectTimelineNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Timeline));
-        SelectGraphNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Graph));
-        SelectDocumentsNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Documents));
-
-        CreateNewEntityCommand = new AsyncRelayCommand(CreateNewEntityAsync);
-        SaveDetailCommand = new AsyncRelayCommand(SaveCurrentDetailAsync);
-
-        AddRelationCommand = new AsyncRelayCommand(AddRelationToCurrentDetailAsync);
-    }
-
-
-    // --- Navigation ---
-    public NavSection ActiveSection
-    {
-        get => _activeSection;
-        set
-        {
-            if (SetProperty(ref _activeSection, value))
+        private readonly MemoirRepository _repo;
+    
+        private NavSection _activeSection = NavSection.Entities;
+        private string _searchQuery = string.Empty;
+        private string? _selectedTypeFilter;
+        private EntityBase? _selectedEntity;
+        private EntityDetail? _currentDetail;
+        private string _timeInputText = string.Empty;
+        private string _statusMessage = "Bereit";
+    
+        public ObservableCollection<EntityBase> Entities { get; } = [];
+        public ObservableCollection<TimelineEntry> TimelineEntries { get; } = [];
+        //public ObservableCollection<RelationItem> Relations { get; init; } = [];
+    
+        public ObservableCollection<RelationItem> Relations { get; } = new();
+    
+        public string[] EntityTypes { get; } =
+        [
+            "Alle",
+            .. new[]
             {
-                OnPropertyChanged(nameof(IsMasterDetailVisible));
-                OnPropertyChanged(nameof(IsTimelineVisible));
-                OnPropertyChanged(nameof(IsProjectsVisible));
-                OnPropertyChanged(nameof(IsGraphVisible));
-                OnPropertyChanged(nameof(IsDocumentsVisible));
+                "Person", "Organisation", "Ereignis", "Ort", "Buch", "Gedanke", "Film",
+                "Musik", "Dokument", "Sonstiges", "Projekt", "Periode", "Epoche", "Zeitraum",
+                "Historisches Ereignis", "Kunstwerk", "Philosophische Idee", "Technologie",
+                "Naturphänomen", "Politisches Ereignis", "Wissenschaftliche Entdeckung"
+            }.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)
+        ];
+    
+    
+        public MainWindowViewModel(MemoirRepository repo)
+        {
+            _repo = repo;
+    
+            SelectEntitiesNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Entities));
+            SelectProjectsNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Projects));
+            SelectTimelineNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Timeline));
+            SelectGraphNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Graph));
+            SelectDocumentsNavCommand = new AsyncRelayCommand(() => SwitchSectionAsync(NavSection.Documents));
+    
+            CreateNewEntityCommand = new AsyncRelayCommand(CreateNewEntityAsync);
+            SaveDetailCommand = new AsyncRelayCommand(SaveCurrentDetailAsync);
+    
+            AddRelationCommand = new AsyncRelayCommand(AddRelationToCurrentDetailAsync);
+
+            //var dashas = MemoirRepository.CreateKetuAntardashas();
+            //foreach (var dasha in dashas)
+            //    _repo.UpsertEntityDetailAsync(dasha).Wait();
+
+    }
+    
+    
+        // --- Navigation ---
+        public NavSection ActiveSection
+        {
+            get => _activeSection;
+            set
+            {
+                if (SetProperty(ref _activeSection, value))
+                {
+                    OnPropertyChanged(nameof(IsMasterDetailVisible));
+                    OnPropertyChanged(nameof(IsTimelineVisible));
+                    OnPropertyChanged(nameof(IsProjectsVisible));
+                    OnPropertyChanged(nameof(IsGraphVisible));
+                    OnPropertyChanged(nameof(IsDocumentsVisible));
+                }
             }
         }
-    }
-
-    public bool IsMasterDetailVisible => ActiveSection == NavSection.Entities;
-    public bool IsProjectsVisible => ActiveSection == NavSection.Projects;
-    public bool IsTimelineVisible => ActiveSection == NavSection.Timeline;
-    public bool IsGraphVisible => ActiveSection == NavSection.Graph;
-    public bool IsDocumentsVisible => ActiveSection == NavSection.Documents;
-
-    public ICommand SelectEntitiesNavCommand { get; }
-    public ICommand SelectProjectsNavCommand { get; }
-    public ICommand SelectTimelineNavCommand { get; }
-    public ICommand SelectGraphNavCommand { get; }
-    public ICommand SelectDocumentsNavCommand { get; }
-    public ICommand CreateNewEntityCommand { get; }
-    public ICommand SaveDetailCommand { get; }
-
-    // --- Suche & Filter ---
-    public string SearchQuery
-    {
-        get => _searchQuery;
-        set
+    
+        public bool IsMasterDetailVisible => ActiveSection == NavSection.Entities;
+        public bool IsProjectsVisible => ActiveSection == NavSection.Projects;
+        public bool IsTimelineVisible => ActiveSection == NavSection.Timeline;
+        public bool IsGraphVisible => ActiveSection == NavSection.Graph;
+        public bool IsDocumentsVisible => ActiveSection == NavSection.Documents;
+    
+        public ICommand SelectEntitiesNavCommand { get; }
+        public ICommand SelectProjectsNavCommand { get; }
+        public ICommand SelectTimelineNavCommand { get; }
+        public ICommand SelectGraphNavCommand { get; }
+        public ICommand SelectDocumentsNavCommand { get; }
+        public ICommand CreateNewEntityCommand { get; }
+        public ICommand SaveDetailCommand { get; }
+    
+        // --- Suche & Filter ---
+        public string SearchQuery
         {
-            if (SetProperty(ref _searchQuery, value))
-                _ = LoadEntitiesAsync();
+            get => _searchQuery;
+            set
+            {
+                if (SetProperty(ref _searchQuery, value))
+                    _ = LoadEntitiesAsync();
+            }
         }
-    }
-
-    public string? SelectedTypeFilter
-    {
-        get => _selectedTypeFilter;
-        set
+    
+        public string? SelectedTypeFilter
         {
-            if (SetProperty(ref _selectedTypeFilter, value))
-                _ = LoadEntitiesAsync();
+            get => _selectedTypeFilter;
+            set
+            {
+                if (SetProperty(ref _selectedTypeFilter, value))
+                    _ = LoadEntitiesAsync();
+            }
         }
-    }
-
-    // --- Auswahl & Detailseite ---
-    public EntityBase? SelectedEntity
-    {
-        get => _selectedEntity;
-        set
+    
+        // --- Auswahl & Detailseite ---
+        public EntityBase? SelectedEntity
         {
-            if (SetProperty(ref _selectedEntity, value))
-                _ = LoadDetailForSelectedAsync();
+            get => _selectedEntity;
+            set
+            {
+                if (SetProperty(ref _selectedEntity, value))
+                    _ = LoadDetailForSelectedAsync();
+            }
         }
-    }
-
-    public EntityDetail? CurrentDetail
-    {
-        get => _currentDetail;
-        set => SetProperty(ref _currentDetail, value);
-    }
-
-    public string TimeInputText
-    {
-        get => _timeInputText;
-        set => SetProperty(ref _timeInputText, value);
-    }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        set => SetProperty(ref _statusMessage, value);
-    }
-
-    // --- Aktionen ---
-    public async Task InitializeAsync()
-    {
-        await LoadEntitiesAsync();
-    }
-
-    private async Task SwitchSectionAsync(NavSection section)
-    {
-        ActiveSection = section;
-        if (section == NavSection.Timeline)
-            await RefreshTimelineAsync();
-    }
-
-    public async Task LoadEntitiesAsync()
-    {
-        var entities = string.IsNullOrWhiteSpace(SearchQuery)
-            ? await _repo.GetEntityListAsync(SelectedTypeFilter is "Alle" ? null : SelectedTypeFilter)
-            : await _repo.SearchFullTextAsync(SearchQuery);
-
-        Entities.Clear();
-        foreach (var item in entities)
-            Entities.Add(item);
-
-        Relations.Clear();
-        foreach (var rel in await _repo.GetAllRelationsAsync())
-            Relations.Add(rel);
-
-        StatusMessage = $"{Entities.Count} Entitäten geladen";
-    }
-
-    private async Task LoadDetailForSelectedAsync()
-    {
-        if (SelectedEntity is null)
+    
+        public EntityDetail? CurrentDetail
         {
-            CurrentDetail = null;
+            get => _currentDetail;
+            set => SetProperty(ref _currentDetail, value);
+        }
+    
+        public string TimeInputText
+        {
+            get => _timeInputText;
+            set => SetProperty(ref _timeInputText, value);
+        }
+    
+        public string StatusMessage
+        {
+            get => _statusMessage;
+            set => SetProperty(ref _statusMessage, value);
+        }
+    
+        // --- Aktionen ---
+        public async Task InitializeAsync()
+        {
+            await LoadEntitiesAsync();
+        }
+    
+        private async Task SwitchSectionAsync(NavSection section)
+        {
+            ActiveSection = section;
+            if (section == NavSection.Timeline)
+                await RefreshTimelineAsync();
+        }
+    
+        public async Task LoadEntitiesAsync()
+        {
+            var entities = string.IsNullOrWhiteSpace(SearchQuery)
+                ? await _repo.GetEntityListAsync(SelectedTypeFilter is "Alle" ? null : SelectedTypeFilter)
+                : await _repo.SearchFullTextAsync(SearchQuery);
+    
+            Entities.Clear();
+            foreach (var item in entities)
+                Entities.Add(item);
+    
+            Relations.Clear();
+            foreach (var rel in await _repo.GetAllRelationsAsync())
+                Relations.Add(rel);
+    
+            StatusMessage = $"{Entities.Count} Entitäten geladen";
+        }
+    
+        private async Task LoadDetailForSelectedAsync()
+        {
+            if (SelectedEntity is null)
+            {
+                CurrentDetail = null;
+                TimeInputText = string.Empty;
+                return;
+            }
+    
+            CurrentDetail = await _repo.GetEntityDetailAsync(SelectedEntity.Id);
+            OnPropertyChanged(nameof(CurrentTrack));
+            OnPropertyChanged(nameof(CurrentPinToTop));
+            TimeInputText = CurrentDetail?.Time?.DisplayText ?? string.Empty;
+    
+            if (CurrentDetail is not null)
+                await RefreshAvailableTargetsAsync(CurrentDetail.Id);
+        }
+    
+        private async Task CreateNewEntityAsync()
+        {
+            // Erst einmal nichts in die DB schreiben, sondern direkt ein frisches Detail-Formular öffnen
+            //SelectedEntity = null;
             TimeInputText = string.Empty;
-            return;
+    
+            CurrentDetail = new EntityDetail
+            {
+                EntityType = SelectedTypeFilter is null or "Alle" ? "Person" : SelectedTypeFilter,
+                Name = string.Empty,
+                ColorHex = "#5B8DEF",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+    
+            OnPropertyChanged(nameof(CurrentTrack));
+            OnPropertyChanged(nameof(CurrentPinToTop));
+    
+            StatusMessage = "Neue Entität eingeben und speichern...";
         }
-
-        CurrentDetail = await _repo.GetEntityDetailAsync(SelectedEntity.Id);
-        OnPropertyChanged(nameof(CurrentTrack));
-        OnPropertyChanged(nameof(CurrentPinToTop));
-        TimeInputText = CurrentDetail?.Time?.DisplayText ?? string.Empty;
-
-        if (CurrentDetail is not null)
-            await RefreshAvailableTargetsAsync(CurrentDetail.Id);
-    }
-
-    private async Task CreateNewEntityAsync()
-    {
-        // Erst einmal nichts in die DB schreiben, sondern direkt ein frisches Detail-Formular öffnen
-        //SelectedEntity = null;
-        TimeInputText = string.Empty;
-
-        CurrentDetail = new EntityDetail
-        {
-            EntityType = SelectedTypeFilter is null or "Alle" ? "Person" : SelectedTypeFilter,
-            Name = string.Empty,
-            ColorHex = "#5B8DEF",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-
-        OnPropertyChanged(nameof(CurrentTrack));
-        OnPropertyChanged(nameof(CurrentPinToTop));
-
-        StatusMessage = "Neue Entität eingeben und speichern...";
-    }
-
+    
     public async Task SaveInlineEditAsync(EntityBase item)
     {
         await _repo.UpdateEntityBaseAsync(item);
