@@ -247,6 +247,7 @@
       </Grid>
 
       <controls:TimelineCanvas Grid.Column="1"
+                               x:Name="TimelineControl"
                                Items="{Binding TimelineEntries}"
                                IsVisible="{Binding IsTimelineVisible}"/>
 

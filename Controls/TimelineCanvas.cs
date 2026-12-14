@@ -13,6 +13,8 @@ namespace SecondBrain.Controls;
 
 public class TimelineCanvas : Control
 {
+    public event Action<string>? ItemDoubleClicked;
+
     public static readonly StyledProperty<IReadOnlyList<TimelineEntry>?> ItemsProperty =
         AvaloniaProperty.Register<TimelineCanvas, IReadOnlyList<TimelineEntry>?>(nameof(Items));
 
@@ -91,16 +93,24 @@ public class TimelineCanvas : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        var point = e.GetCurrentPoint(this);
 
-        if (point.Properties.IsLeftButtonPressed)
+        var pos = e.GetPosition(this);
+        if (e.ClickCount == 2)
         {
-            _isPanning = true;
-            _lastPointerPos = point.Position;
-            e.Pointer.Capture(this);
-            Cursor = new Cursor(StandardCursorType.Hand);
+            var hit = HitTestItem(pos);
+            if (hit is not null)
+            {
+                ItemDoubleClicked?.Invoke(hit.Id);
+                e.Handled = true;
+                return;
+            }
         }
+
+        _lastPointerPos = pos;
+        _isPanning = true;
+        e.Pointer.Capture(this);
     }
+
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
@@ -379,6 +389,43 @@ public class TimelineCanvas : Control
         }
 
         return rowMap;
+    }
+
+    private TimelineEntry? HitTestItem(Point pos)
+    {
+        if (Items is null || Items.Count == 0 || pos.Y < 32.0)
+            return null;
+
+        var trackRows = BuildTrackRows(Items);
+        double rowHeight = 38.0;
+        double startY = 48.0;
+
+        foreach (var item in Items)
+        {
+            string key = GetTrackKey(item);
+            int rowIndex = trackRows[key];
+            double y = startY + rowIndex * rowHeight - _scrollY;
+            double barHeight = rowHeight - 8.0;
+
+            if (pos.Y < y || pos.Y > y + barHeight)
+                continue;
+
+            double xStart = Math.Max(YearToX(item.TimeSpan.EarliestStart), -50.0);
+            double xEnd = Math.Min(YearToX(item.TimeSpan.LatestEnd), Bounds.Width + 50.0);
+
+            // Mindest-Klickbreite von 10 px für sehr kurze Events
+            if (xEnd - xStart < 10.0)
+            {
+                double mid = (xStart + xEnd) * 0.5;
+                xStart = mid - 5.0;
+                xEnd = mid + 5.0;
+            }
+
+            if (pos.X >= xStart && pos.X <= xEnd)
+                return item;
+        }
+
+        return null;
     }
 
 }

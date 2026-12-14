@@ -54,7 +54,7 @@ public class EntityBase : ViewModelBase
         get => _isArchived;
         set => SetProperty(ref _isArchived, value);
     }
-    public required DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? UpdatedAt { get; set; }
 
     public override bool Equals(object? obj) =>

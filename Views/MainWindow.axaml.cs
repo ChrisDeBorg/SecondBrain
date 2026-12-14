@@ -6,6 +6,7 @@ using SecondBrain.ViewModels;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace SecondBrain.Views;
@@ -38,6 +39,19 @@ public partial class MainWindow : Window
         PositionChanged += OnPositionOrSizeChanged;
         SizeChanged += OnPositionOrSizeChanged;
         Closing += OnWindowClosing;
+
+        TimelineControl.ItemDoubleClicked += entityId =>
+        {
+            if (DataContext is not MainWindowViewModel vm) return;
+
+            var match = vm.Entities.FirstOrDefault(x => x.Id == entityId);
+            if (match is not null)
+            {
+                vm.SelectedEntity = match;
+                vm.SelectEntitiesNavCommand.Execute(null); // Wechselt zurück zur Detail-Ansicht
+            }
+        };
+
     }
 
     private async void OnInlineItemLostFocus(object? sender, FocusChangedEventArgs e)

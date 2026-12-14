@@ -582,5 +582,152 @@ public sealed partial class MemoirRepository(SqliteDatabase db)
         return result;
     }
 
+    public static List<EntityDetail> CreateMerkurAntardashas()
+    {
+        var subPhases = new (string Id, string Name, string TimeText, string Color, string Notes)[]
+        {
+        ("merkur-01-merkur",  "Merkur / Merkur",  "2004-06-25 - 2006-11-21", "#00BBF9",
+            "**Merkur-Merkur Antardasha** *(2 Jahre, 4 Monate, 27 Tage)*\n\nAuftakt des 17-jährigen Merkur-Zyklus: Starker Fokus auf Lernen, Kommunikation, Systematik, geistige Beweglichkeit und neue Informations- oder Technikprojekte."),
+
+        ("merkur-02-ketu",    "Merkur / Ketu",    "2006-11-21 - 2007-11-18", "#9B5DE5",
+            "**Merkur-Ketu Antardasha** *(11 Monate, 27 Tage)*\n\nAnalytische Tiefe und kritische Überprüfung: Hinterfragen bestehender Konzepte, Rückzug aus oberflächlicher Betriebsamkeit und Schärfung des Fokus."),
+
+        ("merkur-03-venus",   "Merkur / Venus",   "2007-11-18 - 2010-09-18", "#F15BB5",
+            "**Merkur-Venus Antardasha** *(2 Jahre, 10 Monate)*\n\nVerbindung von Intellekt und Gestaltung: Kreativer Ausdruck, harmonische Zusammenarbeit, diplomatische Kommunikation und Ästhetik."),
+
+        ("merkur-04-sonne",   "Merkur / Sonne",   "2010-09-18 - 2011-07-26", "#F77F00",
+            "**Merkur-Sonne Antardasha** *(10 Monate, 6 Tage)*\n\nGeistige Klarheit und Sichtbarkeit: Eigene Ideen selbstbewusst vertreten, Verantwortung übernehmen und konzeptionelle Führungsstärke zeigen."),
+
+        ("merkur-05-mond",    "Merkur / Mond",    "2011-07-26 - 2012-12-24", "#8ECAE6",
+            "**Merkur-Mond Antardasha** *(1 Jahr, 5 Monate)*\n\nVerbindung von Verstand und Intuition: Hohe Aufnahmefähigkeit, empathische Kommunikation und Ausgleich zwischen rationaler Analyse und Gefühl."),
+
+        ("merkur-06-mars",    "Merkur / Mars",    "2012-12-24 - 2013-12-21", "#E05A47",
+            "**Merkur-Mars Antardasha** *(11 Monate, 27 Tage)*\n\nPräzise Umsetzung und Tatkraft: Ideen direkt in technische oder praktische Ergebnisse überführen, klare Entscheidungen und hohe mentale Dynamik."),
+
+        ("merkur-07-rahu",    "Merkur / Rahu",    "2013-12-21 - 2016-07-10", "#3A0CA3",
+            "**Merkur-Rahu Antardasha** *(2 Jahre, 6 Monate, 18 Tage)*\n\nUnkonventionelles Denken und Expansion: Erschließen neuer Wissensgebiete, innovative Ansätze, intensive Vernetzung und Aufbruch in unbekanntes Terrain."),
+
+        ("merkur-08-jupiter", "Merkur / Jupiter", "2016-07-10 - 2018-10-16", "#4EA8DE",
+            "**Merkur-Jupiter Antardasha** *(2 Jahre, 3 Monate, 6 Tage)*\n\nSynthese von Detailwissen und Gesamtverständnis: Erweiterung des Horizonts, Weitergabe von Wissen, strategisches Denken und Sinnorientierung."),
+
+        ("merkur-09-saturn",  "Merkur / Saturn",  "2018-10-16 - 2021-06-25", "#5C677D",
+            "**Merkur-Saturn Antardasha** *(2 Jahre, 8 Monate, 9 Tage)*\n\nVerdichtung und Abschluss des Merkur-Zyklus: Disziplinierte Strukturarbeit, Prüfung der bisherigen Ergebnisse und Vorbereitung auf den Übergang ins Ketu-Mahadasha.")
+        };
+
+        var result = new List<EntityDetail>();
+        foreach (var p in subPhases)
+        {
+            result.Add(new EntityDetail
+            {
+                Id = p.Id,
+                EntityType = "Periode",
+                Name = p.Name,
+                ColorHex = p.Color,
+                Time = FuzzyTimeParser.Parse(p.TimeText),
+                NotesMarkdown = p.Notes,
+                CustomDataJson = """{"Track":"Antardasha"}"""
+            });
+        }
+        return result;
+    }
+
+    public static List<EntityDetail> CreateSaturnAntardashas()
+    {
+        var subPhases = new (string Id, string Name, string TimeText, string Color, string Notes)[]
+        {
+        ("saturn-01-saturn",  "Saturn / Saturn",  "1985-06-25 - 1988-06-28", "#5C677D",
+            "**Saturn-Saturn Antardasha** *(3 Jahre, 3 Tage)*\n\nAuftakt des 19-jährigen Saturn-Zyklus: Fokus auf Disziplin, Selbstverantwortung, Ausdauer und den Aufbau grundlegender innerer und äußerer Strukturen."),
+
+        ("saturn-02-merkur",  "Saturn / Merkur",  "1988-06-28 - 1991-03-08", "#00BBF9",
+            "**Saturn-Merkur Antardasha** *(2 Jahre, 8 Monate, 9 Tage)*\n\nVerbindung von Struktur und Intellekt: Systematisches Lernen, analytisches Denken, Konzentration auf Fakten, Sprache und praktische Fertigkeiten."),
+
+        ("saturn-03-ketu",    "Saturn / Ketu",    "1991-03-08 - 1992-04-16", "#9B5DE5",
+            "**Saturn-Ketu Antardasha** *(1 Jahr, 1 Monat, 9 Tage)*\n\nVerdichtung und Rückzug nach innen: Hinterfragen bestehender Verpflichtungen, Loslassen überflüssiger Lasten und Schärfung des inneren Kompasses."),
+
+        ("saturn-04-venus",   "Saturn / Venus",   "1992-04-16 - 1995-06-17", "#F15BB5",
+            "**Saturn-Venus Antardasha** *(3 Jahre, 2 Monate)*\n\nAusgleich zwischen Pflicht und Freude: Reifung in Beziehungen, Wertschätzung von Beständigkeit, Ästhetik und kreativer Gestaltung im Rahmen klarer Strukturen."),
+
+        ("saturn-05-sonne",   "Saturn / Sonne",   "1995-06-17 - 1996-05-29", "#F77F00",
+            "**Saturn-Sonne Antardasha** *(11 Monate, 12 Tage)*\n\nPrüfung von Autorität und Eigenständigkeit: Selbstbehauptung, klare Positionierung und das Übernehmen eigener Verantwortung."),
+
+        ("saturn-06-mond",    "Saturn / Mond",    "1996-05-29 - 1997-12-28", "#8ECAE6",
+            "**Saturn-Mond Antardasha** *(1 Jahr, 7 Monate)*\n\nEmotionale Reifung und Ernsthaftigkeit: Tiefe Selbstreflexion, Belastbarkeit im Inneren und Verankerung emotionaler Stabilität."),
+
+        ("saturn-07-mars",    "Saturn / Mars",    "1997-12-28 - 1999-02-06", "#E05A47",
+            "**Saturn-Mars Antardasha** *(1 Jahr, 1 Monat, 9 Tage)*\n\nKontrollierte Tatkraft und Durchhaltevermögen: Konzentrierter Einsatz von Energie zur Überwindung von Widerständen und Umsetzung konkreter Ziele."),
+
+        ("saturn-08-rahu",    "Saturn / Rahu",    "1999-02-06 - 2001-12-13", "#3A0CA3",
+            "**Saturn-Rahu Antardasha** *(2 Jahre, 10 Monate, 6 Tage)*\n\nSpannung zwischen Tradition und Aufbruch: Ausbrechen aus engen Vorgaben, unkonventionelle Weichenstellungen und Erweiterung des eigenen Wirkungskreises."),
+
+        ("saturn-09-jupiter", "Saturn / Jupiter", "2001-12-13 - 2004-06-25", "#4EA8DE",
+            "**Saturn-Jupiter Antardasha** *(2 Jahre, 6 Monate, 12 Tage)*\n\nWeisheit und Ernte des Saturn-Zyklus: Sinnstiftung, Integration der gesammelten Erfahrungen und geistige Öffnung für die kommende Merkur-Phase.")
+        };
+
+        var result = new List<EntityDetail>();
+        foreach (var p in subPhases)
+        {
+            result.Add(new EntityDetail
+            {
+                Id = p.Id,
+                EntityType = "Periode",
+                Name = p.Name,
+                ColorHex = p.Color,
+                Time = FuzzyTimeParser.Parse(p.TimeText),
+                NotesMarkdown = p.Notes,
+                CustomDataJson = """{"Track":"Antardasha"}"""
+            });
+        }
+        return result;
+    }
+
+    public static List<EntityDetail> CreateVenusAntardashas()
+    {
+        var subPhases = new (string Id, string Name, string TimeText, string Color, string Notes)[]
+        {
+        ("venus-01-venus",   "Venus / Venus",   "2028-06-25 - 2031-10-25", "#F15BB5",
+            "**Venus-Venus Antardasha** *(3 Jahre, 4 Monate)*\n\nAuftakt des 20-jährigen Venus-Zyklus: Aufblühen von Kreativität, Lebensfreude, Ästhetik, Harmonie und schöpferischer Selbstentfaltung."),
+
+        ("venus-02-sonne",   "Venus / Sonne",   "2031-10-25 - 2032-10-25", "#F77F00",
+            "**Venus-Sonne Antardasha** *(1 Jahr)*\n\nStrahlkraft und Ausdruck: Verbindung von Herzenswärme mit klarer Identität, Sichtbarkeit und selbstbewusster Gestaltung."),
+
+        ("venus-03-mond",    "Venus / Mond",    "2032-10-25 - 2034-06-25", "#8ECAE6",
+            "**Venus-Mond Antardasha** *(1 Jahr, 8 Monate)*\n\nEmotionale Fülle und Empfänglichkeit: Tiefe Verbundenheit, Intuition, Fürsorge und harmonische innere Ausgeglichenheit."),
+
+        ("venus-04-mars",    "Venus / Mars",    "2034-06-25 - 2035-08-25", "#E05A47",
+            "**Venus-Mars Antardasha** *(1 Jahr, 2 Monate)*\n\nLeidenschaft und kreative Dynamik: Aktive Umsetzung künstlerischer oder persönlicher Projekte mit hoher Vitalität."),
+
+        ("venus-05-rahu",    "Venus / Rahu",    "2035-08-25 - 2038-08-25", "#3A0CA3",
+            "**Venus-Rahu Antardasha** *(3 Jahre)*\n\nUngewöhnliche Inspiration und Expansion: Neue kulturelle, ästhetische oder soziale Horizonte, Experimentierfreude und unkonventionelle Begegnungen."),
+
+        ("venus-06-jupiter", "Venus / Jupiter", "2038-08-25 - 2041-04-25", "#4EA8DE",
+            "**Venus-Jupiter Antardasha** *(2 Jahre, 8 Monate)*\n\nFülle, Großzügigkeit und Weisheit: Synthese aus Lebensfreude und tieferem Sinn, Bereicherung durch Wissen, Kultur und menschliche Wärme."),
+
+        ("venus-07-saturn",  "Venus / Saturn",  "2041-04-25 - 2044-06-25", "#5C677D",
+            "**Venus-Saturn Antardasha** *(3 Jahre, 2 Monate)*\n\nBeständigkeit und Reife: Vertiefung langfristiger Bindungen, Konzentration auf zeitlose Werte und ruhige Verlässlichkeit."),
+
+        ("venus-08-merkur",  "Venus / Merkur",  "2044-06-25 - 2047-04-25", "#00BBF9",
+            "**Venus-Merkur Antardasha** *(2 Jahre, 10 Monate)*\n\nGeistige Leichtigkeit und Austausch: Feinsinnige Kommunikation, Schreiben, Lernen und spielerische Verbindung von Kunst und Verstand."),
+
+        ("venus-09-ketu",    "Venus / Ketu",    "2047-04-25 - 2048-06-25", "#9B5DE5",
+            "**Venus-Ketu Antardasha** *(1 Jahr, 2 Monate)*\n\nVergeistigung und Abschluss des Venus-Zyklus: Loslassen äußerer Anhaftungen, innere Stille und Vorbereitung auf das Sonnen-Mahadasha.")
+        };
+
+        var result = new List<EntityDetail>();
+        foreach (var p in subPhases)
+        {
+            result.Add(new EntityDetail
+            {
+                Id = p.Id,
+                EntityType = "Periode",
+                Name = p.Name,
+                ColorHex = p.Color,
+                Time = FuzzyTimeParser.Parse(p.TimeText),
+                NotesMarkdown = p.Notes,
+                CustomDataJson = """{"Track":"Antardasha"}"""
+            });
+        }
+        return result;
+    }
+
 
 }
