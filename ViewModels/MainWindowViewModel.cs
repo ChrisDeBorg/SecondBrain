@@ -64,15 +64,16 @@ public partial class MainWindowViewModel : ViewModelBase
     
         AddRelationCommand = new AsyncRelayCommand(AddRelationToCurrentDetailAsync);
 
-        var allDashaEntities = MemoirRepository.CreateMyVimshottariDashas()
-            .Concat(MemoirRepository.CreateSaturnAntardashas())
-            .Concat(MemoirRepository.CreateMerkurAntardashas())
-            .Concat(MemoirRepository.CreateVenusAntardashas());
+        //var allDashaEntities = MemoirRepository.CreateKetuAntardashas();
+        //    .Concat(MemoirRepository.CreateMyVimshottariDashas())
+        //    .Concat(MemoirRepository.CreateSaturnAntardashas())
+        //    .Concat(MemoirRepository.CreateMerkurAntardashas())
+        //    .Concat(MemoirRepository.CreateVenusAntardashas());
 
-        foreach (var item in allDashaEntities)
-        {
-            _repo.UpsertEntityDetailAsync(item).Wait();
-        }
+        //foreach (var item in allDashaEntities)
+        //{
+        //    _repo.UpsertEntityDetailAsync(item).Wait();
+        //}
 
 
     }
