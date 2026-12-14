@@ -37,9 +37,17 @@ public partial class MainWindowViewModel : ViewModelBase
     public ObservableCollection<RelationItem> Relations { get; } = new();
 
     public string[] EntityTypes { get; } =
-    [
-        "Alle", "Person", "Organisation", "Ereignis", "Ort", "Buch", "Gedanke"
-    ];
+[
+        "Alle",
+        .. new[]
+        {
+            "Person", "Organisation", "Ereignis", "Ort", "Buch", "Gedanke", "Film",
+            "Musik", "Dokument", "Sonstiges", "Projekt", "Periode", "Epoche", "Zeitraum",
+            "Historisches Ereignis", "Kunstwerk", "Philosophische Idee", "Technologie",
+            "Naturphänomen", "Politisches Ereignis", "Wissenschaftliche Entdeckung"
+        }.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)
+];
+
 
     public MainWindowViewModel(MemoirRepository repo)
     {

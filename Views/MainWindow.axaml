@@ -146,7 +146,7 @@
               <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,12,0">
                 <TextBlock Text="Timeline-Spur (Track)" FontSize="12" Opacity="0.75"/>
                 <TextBox Text="{Binding CurrentTrack}"
-                         Watermark="z. B. Karriere, Yuga-Phasen, Familie"/>
+                         PlaceholderText="z. B. Karriere, Yuga-Phasen, Familie"/>
               </StackPanel>
 
               <CheckBox Grid.Column="1"

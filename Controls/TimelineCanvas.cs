@@ -37,6 +37,8 @@ public class TimelineCanvas : Control
 
     private bool _isPanning;
     private Point _lastPointerPos;
+    private double _scrollY = 0.0;
+
 
     private readonly Typeface _fontRegular = new("Inter, Segoe UI, sans-serif");
     private readonly Typeface _fontBold = new("Inter, Segoe UI, sans-serif", FontStyle.Normal, FontWeight.SemiBold);
@@ -63,18 +65,28 @@ public class TimelineCanvas : Control
     {
         base.OnPointerWheelChanged(e);
 
+        // Mit Shift + Mausrad vertikal scrollen
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            _scrollY = Math.Max(0.0, _scrollY - e.Delta.Y * 38.0);
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
+
+        // Ohne Shift: Horizontal um den Mauszeiger zoomen
         double mouseX = e.GetPosition(this).X;
         double yearUnderMouse = XToYear(mouseX);
 
         double zoomFactor = e.Delta.Y > 0 ? 1.25 : 0.8;
-        _pixelsPerYear = Math.Clamp(_pixelsPerYear * zoomFactor, 0.02, 500_000.0);
+        _pixelsPerYear = Math.Clamp(_pixelsPerYear * zoomFactor, 0.0005, 500_000.0);
 
-        // Zentrum nachführen, damit das Jahr unter dem Mauszeiger exakt stehen bleibt
         _centerYear = yearUnderMouse - (mouseX - (Bounds.Width * 0.5)) / _pixelsPerYear;
 
         InvalidateVisual();
         e.Handled = true;
     }
+
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
@@ -100,6 +112,13 @@ public class TimelineCanvas : Control
         _lastPointerPos = currentPos;
 
         _centerYear -= deltaX / _pixelsPerYear;
+
+        double deltaY = currentPos.Y - _lastPointerPos.Y;
+        _lastPointerPos = currentPos;
+
+        _centerYear -= deltaX / _pixelsPerYear;
+        _scrollY = Math.Max(0.0, _scrollY - deltaY);
+
         InvalidateVisual();
     }
 
@@ -148,20 +167,27 @@ public class TimelineCanvas : Control
         double rowHeight = 38.0;
         double startY = 48.0;
 
-        for (int i = 0; i < Items.Count; i++)
+        using (context.PushClip(new Rect(0, 32, width, Math.Max(0, height - 32))))
         {
-            var item = Items[i];
-            var span = item.TimeSpan;
+            for (int i = 0; i < Items.Count; i++)
+            {
+                var item = Items[i];
+                var span = item.TimeSpan;
 
-            // Culling: Alles außerhalb des sichtbaren Bereichs überspringen
-            if (span.LatestEnd < visibleStartYear || span.EarliestStart > visibleEndYear)
-                continue;
+                if (span.LatestEnd < visibleStartYear || span.EarliestStart > visibleEndYear)
+                    continue;
 
-            string key = string.IsNullOrWhiteSpace(item.Track) ? item.Id : item.Track;
-            int rowIndex = trackRows[key];
-            double y = startY + rowIndex * rowHeight;
 
-            DrawFuzzySpan(context, item, y, rowHeight - 8);
+                string key = GetTrackKey(item);
+
+                int rowIndex = trackRows[key];
+                double y = startY + rowIndex * rowHeight - _scrollY;
+
+                if (y + rowHeight < 32.0 || y > height)
+                    continue;
+
+                DrawFuzzySpan(context, item, y, rowHeight - 8);
+            }
         }
     }
 
@@ -270,15 +296,21 @@ public class TimelineCanvas : Control
         //double textX = Math.Max(xCoreStart + 6, 8);
         //DrawLabel(context, $"{item.Title} ({span.DisplayText})", textX, y + 6);
         // 2. Text rechts am Balkenende abschneiden (Clip), damit Station A nicht Station B überschreibt
-        double textX = Math.Max(xCoreStart + 6, 8);
-        double maxTextWidth = Math.Max(0, Math.Min(xLatest, Bounds.Width) - textX - 6);
-        if (maxTextWidth > 24)
+        // Label nur zeichnen, wenn der Balken bei aktuellem Zoom mindestens 30 Pixel breit ist
+        double visibleBarWidth = Math.Min(xLatest, Bounds.Width) - Math.Max(xEarliest, 0);
+        if (visibleBarWidth >= 30.0)
         {
-            using (context.PushClip(new Rect(textX, y, maxTextWidth, barHeight)))
+            double textX = Math.Max(xCoreStart + 6, 8);
+            double maxTextWidth = Math.Max(0, Math.Min(xLatest, Bounds.Width) - textX - 6);
+            if (maxTextWidth > 20)
             {
-                DrawLabel(context, $"{item.Title} ({span.DisplayText})", textX, y + 6);
+                using (context.PushClip(new Rect(textX, y, maxTextWidth, barHeight)))
+                {
+                    DrawLabel(context, $"{item.Title} ({span.DisplayText})", textX, y + 6);
+                }
             }
         }
+
     }
 
     private void DrawLabel(DrawingContext context, string text, double x, double y)
@@ -322,24 +354,26 @@ public class TimelineCanvas : Control
         InvalidateVisual();
     }
 
-    private Dictionary<string, int> BuildTrackRows(IReadOnlyList<TimelineEntry> items)
+    private static string GetTrackKey(TimelineEntry item) =>
+        string.IsNullOrWhiteSpace(item.Track)
+            ? item.Id
+            : item.Track.Trim().ToLowerInvariant();
+    private static Dictionary<string, int> BuildTrackRows(IReadOnlyList<TimelineEntry> items)
     {
         var rowMap = new Dictionary<string, int>();
         int nextRow = 0;
 
-        // 1. Gepinnte Tracks (z. B. "Kali-Yuga Gesamt") zuerst ganz oben einreihen
         foreach (var item in items)
         {
             if (!item.PinToTop) continue;
-            string key = string.IsNullOrWhiteSpace(item.Track) ? item.Id : item.Track;
+            string key = GetTrackKey(item);
             if (!rowMap.ContainsKey(key))
                 rowMap[key] = nextRow++;
         }
 
-        // 2. Alle übrigen Tracks und Einzel-Events danach einreihen
         foreach (var item in items)
         {
-            string key = string.IsNullOrWhiteSpace(item.Track) ? item.Id : item.Track;
+            string key = GetTrackKey(item);
             if (!rowMap.ContainsKey(key))
                 rowMap[key] = nextRow++;
         }

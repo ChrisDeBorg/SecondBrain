@@ -17,8 +17,12 @@ public readonly partial record struct FuzzyTimeSpan(
     public bool IsPoint => Math.Abs(LatestEnd - EarliestStart) < 1e-6;
     public double MidPoint => (CoreStart + CoreEnd) * 0.5;
 
-    [GeneratedRegex(@"^(?<year>\d{1,7})(?:\s*(?<bc>v\.\s*Chr\.|vChr|BC))?$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?<start>.+?)\s*(?:\.\.|\s+[-–—]\s+|\s+bis\s+)\s*(?<end>.+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex RangeRegex();
+
+    [GeneratedRegex(@"^(?<sign>-)?(?<year>\d{1,3}(?:\.\d{3})+|\d{1,7})\s*(?:(?<bc>v\.?\s*Chr\.?|vChr|BC)|(?:n\.?\s*Chr\.?|nChr|AD))?$", RegexOptions.IgnoreCase)]
     private static partial Regex YearOnlyRegex();
+
 
 }
 
@@ -40,12 +44,12 @@ public static partial class FuzzyTimeParser
         if (isApprox)
             text = ApproxPrefixRegex().Replace(text, "").Trim();
 
-        // 2. Zeitraum mit ".." oder " - " oder " bis " (z. B. "2021..2028" oder "Sept. 2026 - Okt. 2027")
+        // 2. Zeitraum mit "..", "-", "–", "—" oder "bis"
         var rangeMatch = RangeRegex().Match(text);
         if (rangeMatch.Success)
         {
-            var left = Parse(rangeMatch.Groups["start"].Value);
-            var right = Parse(rangeMatch.Groups["end"].Value);
+            var left = Parse(rangeMatch.Groups["start"].Value.Trim());
+            var right = Parse(rangeMatch.Groups["end"].Value.Trim());
 
             double pad = isApprox ? Math.Max(0.5, (right.CoreEnd - left.CoreStart) * 0.15) : 0.0;
             return new FuzzyTimeSpan(
@@ -126,18 +130,23 @@ public static partial class FuzzyTimeParser
             );
         }
 
-        // 7. Reines Jahr (inkl. "v. Chr.", z. B. "2028" oder "3102 v. Chr.")
+        // 7. Reines Jahr (z. B. "3102 v. Chr.", "428.899 n. Chr.", "-3101", "1975")
         var yearOnlyMatch = YearOnlyRegex().Match(text);
         if (yearOnlyMatch.Success)
         {
-            int y = int.Parse(yearOnlyMatch.Groups["year"].Value);
+            string cleanYear = yearOnlyMatch.Groups["year"].Value.Replace(".", "");
+            int y = int.Parse(cleanYear);
+            bool isNegative = yearOnlyMatch.Groups["sign"].Success;
             bool isBc = yearOnlyMatch.Groups["bc"].Success;
-            double start = AstroTimeConverter.FromHistorical(isBc ? -y : y, 1, 1);
+
+            double start = isNegative
+                ? AstroTimeConverter.FromHistorical(y == 0 ? -1 : -y - 1, 1, 1)
+                : AstroTimeConverter.FromHistorical(isBc ? -y : y, 1, 1);
+
             double end = start + 1.0;
 
             if (isApprox)
             {
-                // Bei "ca. 3102 v. Chr." automatisch passende Unschärfe wählen
                 double fade = y >= 1000 ? 25.0 : 3.0;
                 double mid = start + 0.5;
                 return new FuzzyTimeSpan(mid - fade, mid - fade * 0.2, mid + fade * 0.2, mid + fade, TimePrecision.Approximate, original);
@@ -145,6 +154,7 @@ public static partial class FuzzyTimeParser
 
             return new FuzzyTimeSpan(start, start, end, end, TimePrecision.Year, original);
         }
+
 
         // 8. Exaktes Datum (mit oder ohne Uhrzeit, inkl. v. Chr.)
         double exact = AstroTimeConverter.ParseSimple(text);
