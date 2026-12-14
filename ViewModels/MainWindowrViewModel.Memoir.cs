@@ -131,6 +131,14 @@ public partial class MainWindowViewModel
         await _repo.UpsertChapterAsync(SelectedChapter);
         UpdateChapterWordCount();
         await LoadChapterContextAsync(SelectedChapter);
+        int idx = Chapters.IndexOf(SelectedChapter);
+        if (idx >= 0)
+        {
+            var updated = SelectedChapter;
+            Chapters[idx] = updated;
+            SelectedChapter = updated;
+        }
+
     }
 
     private async Task DeleteChapterAsync()

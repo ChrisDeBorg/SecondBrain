@@ -496,7 +496,7 @@ public sealed partial class MemoirRepository(SqliteDatabase db)
             Id = r.Id,
             Title = r.Title,
             Subtitle = r.Subtitle,
-            SortOrder = r.SortOrder,
+            SortOrder = (int)r.SortOrder,
             Status = r.Status,
             ContentMarkdown = r.ContentMarkdown,
             Time = r.TimeCoreStart is double cs
