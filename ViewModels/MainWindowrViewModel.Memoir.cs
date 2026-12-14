@@ -61,6 +61,131 @@ public partial class MainWindowViewModel
     public ICommand UnlinkEntityFromChapterCommand => new AsyncRelayCommand<EntityBase>(UnlinkEntityFromChapterAsync);
     public ICommand InspectChapterEntityCommand => new AsyncRelayCommand<EntityBase>(InspectChapterEntityAsync);
 
+
+    public ICommand GenerateChaptersFromDashasCommand => new AsyncRelayCommand(GenerateChaptersFromDashasAsync);
+
+    private async Task GenerateChaptersFromDashasAsync()
+    {
+        var templates = new (string Id, int Order, string Title, string Subtitle, string TimeText, string Status, string MahadashaId, string StarterMarkdown)[]
+        {
+        (
+            "chapter-01-jupiter",
+            1,
+            "Kapitel 1: Kindheit & Aufbruch",
+            "Jupiter Mahadasha – Wurzeln, Prägung und frühe Neugier",
+            "1975-04-18 - 1985-06-25",
+            "Entwurf",
+            "dasha-01-jupiter",
+            "### Leitmotiv: Jupiter (Guru)\n*Wachstum, Sinnorientierung, frühe Prägungen und Familie.*\n\n- **Erste Erinnerungen:** \n- **Prägende Orte & Menschen:** \n- **Was mich damals begeistert hat:** \n"
+        ),
+        (
+            "chapter-02-saturn",
+            2,
+            "Kapitel 2: Struktur, Lehre & Fundament",
+            "Saturn Mahadasha – Disziplin, Ausbildung und Berufseinstieg",
+            "1985-06-25 - 2004-06-25",
+            "Entwurf",
+            "dasha-02-saturn",
+            "### Leitmotiv: Saturn (Shani)\n*Verantwortung, Ausdauer, Lernen und Aufbau belastbarer Grundlagen.*\n\n- **Schule, Ausbildung & Werdegang:** \n- **Wichtige Prüfungen & Wendepunkte:** \n- **Welche Stärken hier gewachsen sind:** \n"
+        ),
+        (
+            "chapter-03-merkur",
+            3,
+            "Kapitel 3: Intellekt, Technik & Vernetzung",
+            "Merkur Mahadasha – Analyse, Kommunikation und Vielseitigkeit",
+            "2004-06-25 - 2021-06-25",
+            "Entwurf",
+            "dasha-03-merkur",
+            "### Leitmotiv: Merkur (Budha)\n*Geistige Beweglichkeit, Projekte, Sprache und Systemdenken.*\n\n- **Berufliche Meilensteine & Projekte:** \n- **Begegnungen & Ideen, die alles bewegt haben:** \n- **Rückblick auf 17 Jahre Merkur:** \n"
+        ),
+        (
+            "chapter-04-ketu",
+            4,
+            "Kapitel 4: Innenschau, Loslassen & Essenz",
+            "Ketu Mahadasha – Neuorientierung und Rückzug auf das Wesentliche",
+            "2021-06-25 - 2028-06-25",
+            "In Arbeit",
+            "dasha-04-ketu",
+            "### Leitmotiv: Ketu (Absteigender Mondknoten)\n*Loslassen überholter Muster, Tiefgang und innere Klarheit.*\n\n- **Was ich bewusst hinter mir gelassen habe:** \n- **Wichtige Erkenntnisse der letzten Jahre:** \n- **Worauf ich mich bis 2028 ausrichte:** \n"
+        ),
+        (
+            "chapter-05-venus",
+            5,
+            "Kapitel 5: Gestaltung, Harmonie & Ausblick",
+            "Venus Mahadasha – Kreativität, Lebensfreude und kommende Visionen",
+            "2028-06-25 - 2048-06-25",
+            "Entwurf",
+            "dasha-05-venus",
+            "### Leitmotiv: Venus (Shukra)\n*Schöpferische Entfaltung, Verbundenheit, Ästhetik und Genuss.*\n\n- **Wünsche & Vorhaben für die kommenden 20 Jahre:** \n- **Was ich erschaffen und teilen möchte:** \n"
+        )
+        };
+
+        var existingIds = Chapters.Select(c => c.Id).ToHashSet();
+        int createdCount = 0;
+
+        foreach (var t in templates)
+        {
+            if (existingIds.Contains(t.Id))
+                continue;
+
+            var span = FuzzyTimeParser.Parse(t.TimeText);
+            var chapter = new MemoirChapter
+            {
+                Id = t.Id,
+                Title = t.Title,
+                Subtitle = t.Subtitle,
+                SortOrder = t.Order,
+                Status = t.Status,
+                Time = span,
+                ContentMarkdown = t.StarterMarkdown
+            };
+
+            await _repo.UpsertChapterAsync(chapter);
+            Chapters.Add(chapter);
+            createdCount++;
+
+            // 1. Haupt-Mahadasha verknüpfen (falls in Entities vorhanden)
+            if (Entities.Any(e => e.Id == t.MahadashaId))
+            {
+                await _repo.LinkEntityToChapterAsync(
+                    new ChapterEntityLink(chapter.Id, t.MahadashaId, "Haupt-Mahadasha"));
+            }
+
+            // 2. Alle zeitlich passenden Antardashas automatisch verknüpfen
+            var matchingAntardashas = Entities.Where(e =>
+                e.EntityType == "Periode" &&
+                e.Id != t.MahadashaId &&
+                !e.Id.StartsWith("dasha-") &&
+                e.Time is FuzzyTimeSpan eTime &&
+                eTime.CoreStart >= span.CoreStart &&
+                eTime.CoreEnd <= span.CoreEnd);
+
+            foreach (var antar in matchingAntardashas)
+            {
+                await _repo.LinkEntityToChapterAsync(
+                    new ChapterEntityLink(chapter.Id, antar.Id, "Antardasha"));
+            }
+        }
+
+        // Neu sortieren & erstes Kapitel auswählen
+        var sorted = Chapters.OrderBy(c => c.SortOrder).ToList();
+        Chapters.Clear();
+        foreach (var ch in sorted)
+            Chapters.Add(ch);
+
+        if (Chapters.Count > 0)
+        {
+            SelectedChapter = Chapters[0];
+            await LoadChapterContextAsync(Chapters[0]);
+        }
+
+        StatusMessage = createdCount > 0
+            ? $"{createdCount} Kapitel aus deinen Mahadashas generiert"
+            : "Alle Mahadasha-Kapitel sind bereits vorhanden";
+    }
+
+
+
     private void OnSelectedChapterChanged(MemoirChapter? value)
     {
         PreviewEntityDetail = null;

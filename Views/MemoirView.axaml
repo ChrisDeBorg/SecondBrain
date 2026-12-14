@@ -18,6 +18,11 @@
                     <Grid ColumnDefinitions="*, Auto">
                         <TextBlock Text="Memoiren &amp; Kapitel" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <Button Grid.Column="1" Content="+ Kapitel" Command="{Binding AddChapterCommand}" Padding="10,5"/>
+                        <Button Content="Aus Dashas generieren"
+                              Command="{Binding GenerateChaptersFromDashasCommand}"
+                              ToolTip.Tip="Erstellt einmalig die 5 Hauptkapitel (1975–2048) inklusive verknüpfter Mahadashas &amp; Antardashas"
+                              Padding="10,4"/>
+
                     </Grid>
 
                     <StackPanel Orientation="Horizontal" Spacing="6">
