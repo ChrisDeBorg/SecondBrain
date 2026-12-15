@@ -43,4 +43,4 @@ Verwende Code mit Vorsicht.
 
 Context & License
 
-Developed between 2024 and 2026 as an unpaid independent engineering and learning project focused on maintainable desktop architecture, SQLite data modeling, and local-first workflows. Licensed under the MIT License (see LICENSE if included).
+Developed between 2024 and 2026 as an unpaid independent engineering and learning project focused on maintainable desktop architecture, SQLite data modeling, and local-first workflows. Licensed under the Apache 2.0 License (see LICENSE if included).
